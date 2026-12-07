@@ -1,0 +1,46 @@
+# Root task runner (ADR-0010). Each app owns its tasks in its own Taskfile;
+# this file only composes them. Run `task --list` to see all commands.
+version: '3'
+
+includes:
+  calculator:
+    taskfile: services/calculator/Taskfile.yml
+    dir: services/calculator
+  web:
+    taskfile: web/Taskfile.yml
+    dir: web
+
+tasks:
+  setup:
+    desc: Install dependencies for all apps
+    deps: [calculator:setup, web:setup]
+
+  gen:
+    desc: Regenerate Go and TypeScript code from api/openapi.yaml
+    deps: [calculator:gen, web:gen]
+
+  dev:
+    desc: Run the Go service (:8080) and the Vite dev server (:5173) together
+    deps: [calculator:dev, web:dev]
+
+  test:
+    desc: Run all unit tests
+    deps: [calculator:test, web:test]
+
+  lint:
+    desc: Run all linters, format checks and type checks
+    deps: [calculator:lint, web:lint]
+
+  build:
+    desc: Build all apps
+    deps: [calculator:build, web:build]
+
+  up:
+    desc: Build and start the full stack with Docker Compose (http://localhost:8080)
+    cmds:
+      - docker compose up --build --detach
+
+  down:
+    desc: Stop the Docker Compose stack
+    cmds:
+      - docker compose down

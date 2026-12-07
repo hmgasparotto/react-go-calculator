@@ -1,0 +1,7 @@
+# Code generation for the HTTP adapter (ADR-0002). Run `task gen`.
+package: httpapi
+output: internal/httpapi/api.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true

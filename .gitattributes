@@ -1,0 +1,19 @@
+# Normalize line endings to LF in the repository and working tree,
+# on every OS (see AGENTS.md, section 10).
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files.
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+
+# Generated code: collapsed in GitHub diffs.
+*.gen.go linguist-generated=true
+*.gen.ts linguist-generated=true
+package-lock.json linguist-generated=true

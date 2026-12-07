@@ -1,0 +1,28 @@
+# Build output
+bin/
+dist/
+*.exe
+
+# Dependencies
+node_modules/
+
+# Test output
+coverage/
+coverage.out
+playwright-report/
+test-results/
+
+# Task checksum cache
+.task/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
