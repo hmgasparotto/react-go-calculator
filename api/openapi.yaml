@@ -1,0 +1,228 @@
+openapi: 3.0.3
+info:
+  title: Calculator API
+  version: 0.1.0
+  description: |
+    Evaluates arithmetic expressions with arbitrary-precision decimal
+    arithmetic.
+
+    - Expressions are sent as strings in canonical syntax, built from the
+      `symbol` of each operation returned by `GET /v1/operations`.
+    - Numbers are always represented as strings, never as JSON numbers, so
+      no precision is lost in clients.
+    - Errors use RFC 9457 problem details (`application/problem+json`).
+      Positions in an expression are 0-based offsets counted in Unicode code
+      points; `end` is exclusive.
+
+    Paths are relative to the service root. Behind the public proxy the API
+    is mounted at `/api`.
+servers:
+  - url: /api
+    description: Public mount point behind the proxy
+
+tags:
+  - name: calculator
+  - name: health
+
+paths:
+  /v1/evaluate:
+    post:
+      operationId: evaluate
+      tags: [calculator]
+      summary: Evaluate an expression
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+            example:
+              expression: '2 + 3 * (4 - 1)'
+      responses:
+        '200':
+          description: The expression was evaluated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluateResponse'
+              example:
+                result: '11'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/operations:
+    get:
+      operationId: listOperations
+      tags: [calculator]
+      summary: List supported operations
+      description: |
+        Describes every operation the service supports. Clients use `symbol`
+        to build expressions, `label` to display them, and `id` as a stable
+        key to identify an operation.
+      responses:
+        '200':
+          description: The supported operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsResponse'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [health]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /readyz:
+    get:
+      operationId: getReadiness
+      tags: [health]
+      summary: Readiness probe
+      responses:
+        '200':
+          description: The service is ready to accept traffic.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: The service is not ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+components:
+  responses:
+    Problem:
+      description: An RFC 9457 problem details document.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    EvaluateRequest:
+      type: object
+      additionalProperties: false
+      required: [expression]
+      properties:
+        expression:
+          type: string
+          description: Expression in canonical syntax, e.g. `2 + 3 * (4 - 1)`.
+
+    EvaluateResponse:
+      type: object
+      required: [result]
+      properties:
+        result:
+          $ref: '#/components/schemas/DecimalString'
+
+    DecimalString:
+      type: string
+      description: A decimal number as a string, e.g. `-12.5` or `0.3333333333`.
+      pattern: '^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$'
+
+    OperationsResponse:
+      type: object
+      required: [operations]
+      properties:
+        operations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Operation'
+
+    Operation:
+      type: object
+      required: [id, kind, symbol, label]
+      properties:
+        id:
+          type: string
+          description: Stable identifier used by clients to place the operation, e.g. `add`.
+        kind:
+          $ref: '#/components/schemas/OperationKind'
+        symbol:
+          type: string
+          description: Text used in canonical expressions, e.g. `+` or `sqrt`.
+        label:
+          type: string
+          description: Text for display, e.g. `×` or `√`.
+        arity:
+          type: integer
+          minimum: 0
+          description: Number of arguments (functions only).
+        precedence:
+          type: integer
+          description: Binding strength; higher binds tighter (operators only).
+        associativity:
+          type: string
+          enum: [left, right]
+          description: Associativity (infix operators only).
+        category:
+          type: string
+          description: Grouping hint for the UI, e.g. `basic`.
+
+    OperationKind:
+      type: string
+      enum: [infix, prefix, postfix, function, constant]
+
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]
+
+    Problem:
+      type: object
+      description: RFC 9457 problem details, with calculator-specific extensions.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          description: URI reference identifying the problem type.
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          description: |
+            Machine-readable error code, e.g. `invalid_request`,
+            `parse_error`, `division_by_zero`, `expression_too_long`,
+            `not_implemented`.
+        position:
+          $ref: '#/components/schemas/Span'
+
+    Span:
+      type: object
+      description: Part of the expression the problem refers to.
+      required: [start, end]
+      properties:
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 0

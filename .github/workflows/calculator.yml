@@ -1,0 +1,52 @@
+name: calculator
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'services/calculator/**'
+      - 'api/**'
+      - '.github/workflows/calculator.yml'
+  pull_request:
+    paths:
+      - 'services/calculator/**'
+      - 'api/**'
+      - '.github/workflows/calculator.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/calculator
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/calculator/go.mod
+          cache-dependency-path: services/calculator/go.sum
+
+      - name: Install Task
+        run: go install github.com/go-task/task/v3/cmd/task@latest
+
+      - name: Generated code is up to date
+        run: |
+          task gen --force
+          git diff --exit-code -- internal/httpapi/api.gen.go
+
+      - name: Lint
+        run: task lint
+
+      - name: Test
+        run: task test -- -race
+
+      - name: Build image
+        run: docker build -t calculator:ci .
