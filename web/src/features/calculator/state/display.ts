@@ -1,6 +1,6 @@
 import { formatForDisplay } from './format';
 import type { CalculatorState } from './reducer';
-import { toExpression, tokensInSpan, type Token } from './tokens';
+import { closeParens, toExpression, tokensInSpan, type Token } from './tokens';
 
 /** One token of the expression line, as shown. */
 export interface DisplayToken {
@@ -49,10 +49,15 @@ export function displayModel(state: CalculatorState): DisplayModel {
       };
     }
     case 'error': {
+      // Show what was sent, which is what the error's position refers to.
+      const sent = closeParens(state.tokens);
       const span = state.error?.span ?? null;
-      const hit = span ? tokensInSpan(toExpression(state.tokens).spans, span) : new Set<number>();
+      const hit = span ? tokensInSpan(toExpression(sent).spans, span) : new Set<number>();
       return {
-        expression: labels.map((label, index) => ({ label, highlighted: hit.has(index) })),
+        expression: sent.map((token, index) => ({
+          label: tokenLabel(token),
+          highlighted: hit.has(index),
+        })),
         main: state.error?.message ?? '',
         exact: null,
         tone: 'error',
