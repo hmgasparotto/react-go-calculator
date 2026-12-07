@@ -34,6 +34,15 @@ tasks:
     cmds:
       - go test {{.CLI_ARGS}} ./...
 
+  fuzz:
+    desc: Fuzz the lexer, parser and calculator (FUZZTIME per target, default 15s)
+    vars:
+      FUZZTIME: '{{.FUZZTIME | default "15s"}}'
+    cmds:
+      - go test -run=^$ -fuzz=^FuzzLex$ -fuzztime={{.FUZZTIME}} ./internal/calculator/lexer
+      - go test -run=^$ -fuzz=^FuzzParse$ -fuzztime={{.FUZZTIME}} ./internal/calculator/parser
+      - go test -run=^$ -fuzz=^FuzzEvaluate$ -fuzztime={{.FUZZTIME}} ./internal/calculator
+
   lint:
     desc: Check formatting, run go vet and staticcheck
     cmds:
