@@ -21,6 +21,9 @@ const (
 	DivisionByZero Code = "division_by_zero"
 	// Overflow: a result exceeds the supported exponent range.
 	Overflow Code = "overflow"
+	// InvalidOperand: an operand is outside the operation's domain, e.g.
+	// the square root of a negative number.
+	InvalidOperand Code = "invalid_operand"
 	// ExpressionTooLong: the expression exceeds the configured length.
 	ExpressionTooLong Code = "expression_too_long"
 	// ExpressionTooDeep: the expression nests deeper than configured.

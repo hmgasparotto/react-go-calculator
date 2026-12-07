@@ -4,24 +4,16 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/calculator/ast"
 	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/calculator/calcerr"
 	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/calculator/lexer"
 	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/calculator/ops"
 	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/calculator/token"
 )
 
-// pow is a test-only right-associative operation, proving the parser handles
-// operations beyond the v1 set without changes.
-func pow() ops.Operation {
-	op := ops.Mul()
-	op.ID, op.Symbol, op.Label, op.Precedence, op.Associativity = "pow", "^", "^", 4, ops.Right
-	return op
-}
-
 func testRegistry(t testing.TB) *ops.Registry {
 	t.Helper()
-	reg, err := ops.NewRegistry(ops.Settings{Precision: ops.DefaultPrecision},
-		ops.Add(), ops.Sub(), ops.Mul(), ops.Div(), ops.Neg(), pow())
+	reg, err := ops.Default(ops.Settings{Precision: ops.DefaultPrecision})
 	if err != nil {
 		t.Fatalf("NewRegistry() error = %v", err)
 	}
@@ -63,6 +55,21 @@ func TestParse(t *testing.T) {
 		{"((((7))))", "7"},
 		{"2 ^ 3 ^ 2", "(pow 2 (pow 3 2))"},
 		{"-2 ^ 2", "(neg (pow 2 2))"},
+		{"2 ^ -3", "(pow 2 (neg 3))"},
+		{"2 * 3 ^ 2", "(mul 2 (pow 3 2))"},
+		{"50%", "(pct 50)"},
+		{"5%%", "(pct (pct 5))"},
+		{"200 + 10%", "(add 200 (pct 10))"},
+		{"-5%", "(neg (pct 5))"},
+		{"2 ^ 50%", "(pow 2 (pct 50))"},
+		{"2 ^ 3 %", "(pow 2 (pct 3))"},
+		{"(1 + 1)%", "(pct (add 1 1))"},
+		{"sqrt(16)", "(sqrt 16)"},
+		{"sqrt(1 + 3) * 2", "(mul (sqrt (add 1 3)) 2)"},
+		{"-sqrt(4)", "(neg (sqrt 4))"},
+		{"sqrt(sqrt(16))", "(sqrt (sqrt 16))"},
+		{"sqrt(4)%", "(pct (sqrt 4))"},
+		{"sqrt(4) ^ 2", "(pow (sqrt 4) 2)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
@@ -87,6 +94,31 @@ func TestParseSpans(t *testing.T) {
 	if got, want := node.Span(), (token.Span{Start: 0, End: 11}); got != want {
 		t.Errorf("root span = %+v, want %+v (including the closing parenthesis)", got, want)
 	}
+
+	for in, want := range map[string]token.Span{
+		"sqrt( 2 ) + 1": {Start: 0, End: 9},
+		"1 + 50 %":      {Start: 4, End: 8},
+	} {
+		toks, _ := lexer.Lex(in, reg.Symbols())
+		node, err := Parse(toks, reg, 100)
+		if err != nil {
+			t.Fatalf("Parse(%q) error = %v", in, err)
+		}
+		var got token.Span
+		switch n := node.(type) {
+		case *ast.Binary:
+			if in[0] == 's' {
+				got = n.Left.Span()
+			} else {
+				got = n.Right.Span()
+			}
+		default:
+			t.Fatalf("Parse(%q) root is %T, want *ast.Binary", in, node)
+		}
+		if got != want {
+			t.Errorf("Parse(%q) operation span = %+v, want %+v", in, got, want)
+		}
+	}
 }
 
 func TestParseErrors(t *testing.T) {
@@ -108,6 +140,15 @@ func TestParseErrors(t *testing.T) {
 		{"1 * * 2", calcerr.ParseError, token.Span{Start: 4, End: 5}},
 		{"((((1))))", calcerr.ExpressionTooDeep, token.Span{Start: 3, End: 4}},
 		{"----1", calcerr.ExpressionTooDeep, token.Span{Start: 3, End: 4}},
+		{"%5", calcerr.ParseError, token.Span{Start: 0, End: 1}},
+		{"sqrt 4", calcerr.ParseError, token.Span{Start: 0, End: 4}},
+		{"sqrt", calcerr.ParseError, token.Span{Start: 0, End: 4}},
+		{"sqrt(", calcerr.ParseError, token.Span{Start: 5, End: 5}},
+		{"sqrt()", calcerr.ParseError, token.Span{Start: 5, End: 6}},
+		{"2 sqrt(4)", calcerr.ParseError, token.Span{Start: 2, End: 6}},
+		{"1 + %", calcerr.ParseError, token.Span{Start: 4, End: 5}},
+		// A call nests twice: the function and its parentheses.
+		{"sqrt(sqrt(sqrt(1)))", calcerr.ExpressionTooDeep, token.Span{Start: 9, End: 10}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
@@ -124,7 +165,7 @@ func TestParseErrors(t *testing.T) {
 }
 
 func FuzzParse(f *testing.F) {
-	for _, seed := range []string{"1+2*3", "-(1-(2/3))", "((1)", "1 2", "--1", "2^-3^2"} {
+	for _, seed := range []string{"1+2*3", "-(1-(2/3))", "((1)", "1 2", "--1", "2^-3^2", "sqrt(2)%", "2^-3%", "sqrt(sqrt(", "5%%%"} {
 		f.Add(seed)
 	}
 	reg := testRegistry(f)

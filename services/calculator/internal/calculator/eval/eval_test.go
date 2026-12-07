@@ -38,6 +38,8 @@ func TestEval(t *testing.T) {
 		{"10 - 4 - 3", "3"},
 		{"-(2 - 5)", "3"},
 		{"(((4)))", "4"},
+		{"sqrt(16) + 50%", "4.5"},
+		{"2 ^ 3 ^ 2", "512"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
@@ -61,6 +63,10 @@ func TestEvalDomainErrorsCarryTheOperationSpan(t *testing.T) {
 	}{
 		{"1 + 4 / (2 - 2)", calcerr.DivisionByZero, token.Span{Start: 4, End: 15}},
 		{"5 / 0 * 2", calcerr.DivisionByZero, token.Span{Start: 0, End: 5}},
+		{"1 + sqrt(-4)", calcerr.InvalidOperand, token.Span{Start: 4, End: 12}},
+		{"1 + (-8) ^ 0.5", calcerr.InvalidOperand, token.Span{Start: 4, End: 14}},
+		{"0 ^ -1", calcerr.DivisionByZero, token.Span{Start: 0, End: 6}},
+		{"2 ^ 99999", calcerr.Overflow, token.Span{Start: 0, End: 9}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {

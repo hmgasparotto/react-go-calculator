@@ -30,10 +30,14 @@ const (
 	CodeParse             = calcerr.ParseError
 	CodeDivisionByZero    = calcerr.DivisionByZero
 	CodeOverflow          = calcerr.Overflow
+	CodeInvalidOperand    = calcerr.InvalidOperand
 	CodeExpressionTooLong = calcerr.ExpressionTooLong
 	CodeExpressionTooDeep = calcerr.ExpressionTooDeep
 	CodeCanceled          = calcerr.Canceled
 )
+
+// KindFunction is the kind of function operations, such as sqrt.
+const KindFunction = ops.Function
 
 // Config holds the calculator's limits and numeric settings.
 type Config struct {

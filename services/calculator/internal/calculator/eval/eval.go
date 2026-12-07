@@ -74,6 +74,8 @@ func domainError(err error, node ast.Node) error {
 		return calcerr.New(calcerr.DivisionByZero, node.Span(), "division by zero")
 	case errors.Is(err, ops.ErrOverflow):
 		return calcerr.New(calcerr.Overflow, node.Span(), "the result is too large")
+	case errors.Is(err, ops.ErrInvalidOperand):
+		return calcerr.New(calcerr.InvalidOperand, node.Span(), "the operation is undefined for this value")
 	default:
 		return fmt.Errorf("evaluating %s: %w", node, err)
 	}

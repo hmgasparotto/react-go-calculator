@@ -47,8 +47,8 @@ func (p *parser) next() token.Token {
 	return tok
 }
 
-// expression parses operands joined by infix operations whose precedence
-// is at least minPrec.
+// expression parses operands joined by infix operations and followed by
+// postfix operations whose precedence is at least minPrec.
 func (p *parser) expression(minPrec, depth int) (ast.Node, error) {
 	left, err := p.operand(depth)
 	if err != nil {
@@ -58,6 +58,14 @@ func (p *parser) expression(minPrec, depth int) (ast.Node, error) {
 		tok := p.peek()
 		if tok.Kind != token.Operator {
 			return left, nil
+		}
+		if op, ok := p.ops.Lookup(tok.Text, ops.Postfix); ok {
+			if op.Precedence < minPrec {
+				return left, nil
+			}
+			p.next()
+			left = &ast.Unary{Op: op.ID, OpSpan: tok.Span, Operand: left, Pos: token.Join(left.Span(), tok.Span)}
+			continue
 		}
 		op, ok := p.ops.Lookup(tok.Text, ops.Infix)
 		if !ok {
@@ -82,7 +90,8 @@ func (p *parser) expression(minPrec, depth int) (ast.Node, error) {
 	}
 }
 
-// operand parses a number, a parenthesized expression or a prefix operation.
+// operand parses a number, a parenthesized expression, a prefix operation
+// or a function call.
 func (p *parser) operand(depth int) (ast.Node, error) {
 	tok := p.peek()
 	if depth > p.maxDepth {
@@ -110,6 +119,9 @@ func (p *parser) operand(depth int) (ast.Node, error) {
 		return &ast.Paren{Inner: inner, Pos: token.Join(tok.Span, closing.Span)}, nil
 
 	case token.Operator:
+		if fn, ok := p.ops.Lookup(tok.Text, ops.Function); ok {
+			return p.call(fn, depth)
+		}
 		op, ok := p.ops.Lookup(tok.Text, ops.Prefix)
 		if !ok {
 			return nil, calcerr.New(calcerr.ParseError, tok.Span, "expected a number before %q", tok.Text)
@@ -127,6 +139,20 @@ func (p *parser) operand(depth int) (ast.Node, error) {
 	default:
 		return nil, unexpected(tok)
 	}
+}
+
+// call parses a function applied to its parenthesized argument, e.g.
+// sqrt(2). The current token is the function's name.
+func (p *parser) call(fn ops.Operation, depth int) (ast.Node, error) {
+	name := p.next()
+	if p.peek().Kind != token.LParen {
+		return nil, calcerr.New(calcerr.ParseError, name.Span, "%q must be followed by '('", name.Text)
+	}
+	arg, err := p.operand(depth + 1)
+	if err != nil {
+		return nil, err
+	}
+	return &ast.Unary{Op: fn.ID, OpSpan: name.Span, Operand: arg, Pos: token.Join(name.Span, arg.Span())}, nil
 }
 
 func unexpected(tok token.Token) error {

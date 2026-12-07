@@ -39,6 +39,19 @@ func TestEvaluate(t *testing.T) {
 		// The exact product has 40 digits; results keep 34 significant digits.
 		{"12345678901234567890 * 98765432109876543210", "1219326311370217952237463801111264000000"},
 		{"  7  ", "7"},
+		{"2 ^ 10", "1024"},
+		{"-2 ^ 2", "-4"},
+		{"(-2) ^ 2", "4"},
+		{"2 ^ -3", "0.125"},
+		{"2 ^ 3 ^ 2", "512"},
+		{"0 ^ 0", "1"},
+		{"2 ^ 0.5", "1.414213562373095048801688724209698"},
+		{"sqrt(2)", "1.414213562373095048801688724209698"},
+		{"sqrt(16) * 2", "8"},
+		{"50%", "0.5"},
+		{"200 + 10%", "200.1"},
+		{"200 * 10%", "20"},
+		{"4 ^ 50%", "2"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
@@ -67,6 +80,11 @@ func TestEvaluateErrors(t *testing.T) {
 		{strings.Repeat("1", 25), calcerr.ExpressionTooLong, Span{Start: 20, End: 25}},
 		// MaxDepth 5: the sixth opening parenthesis is the first one too deep.
 		{"((((((1))))))", calcerr.ExpressionTooDeep, Span{Start: 5, End: 6}},
+		{"sqrt(-1)", calcerr.InvalidOperand, Span{Start: 0, End: 8}},
+		{"(-8) ^ 0.5", calcerr.InvalidOperand, Span{Start: 0, End: 10}},
+		{"0 ^ -1", calcerr.DivisionByZero, Span{Start: 0, End: 6}},
+		{"9 ^ 9 ^ 9", calcerr.Overflow, Span{Start: 0, End: 9}},
+		{"sqrt 2", calcerr.ParseError, Span{Start: 0, End: 4}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
@@ -112,8 +130,8 @@ func TestOperations(t *testing.T) {
 	for _, op := range c.Operations() {
 		ids = append(ids, op.ID)
 	}
-	if got := strings.Join(ids, ","); got != "add,sub,mul,div,neg" {
-		t.Errorf("Operations() ids = %s, want add,sub,mul,div,neg", got)
+	if got, want := strings.Join(ids, ","), "add,sub,mul,div,neg,pow,sqrt,pct"; got != want {
+		t.Errorf("Operations() ids = %s, want %s", got, want)
 	}
 }
 
@@ -121,7 +139,7 @@ func TestOperations(t *testing.T) {
 var decimalResult = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$`)
 
 func FuzzEvaluate(f *testing.F) {
-	for _, seed := range []string{"1+2*3", "2/3", "-(1-(2/3))", "1/0", "((1)", ".5*-.5", "9999999999*9999999999"} {
+	for _, seed := range []string{"1+2*3", "2/3", "-(1-(2/3))", "1/0", "((1)", ".5*-.5", "9999999999*9999999999", "9^9^9", "sqrt(2)%", "(-8)^.5", "0^-1", ".5^-999^9"} {
 		f.Add(seed)
 	}
 	c := newCalculator(f, Config{Precision: 34, MaxLength: 200, MaxDepth: 20})
