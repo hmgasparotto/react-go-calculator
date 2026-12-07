@@ -17,7 +17,10 @@ export function Calculator() {
     [operations.operations],
   );
   const { state, press } = useCalculator();
-  useKeyboard(keypad, press);
+  // Without the operations the operator keys cannot work, and typing only the
+  // digits would silently build a different expression: accept no input at all.
+  const ready = operations.status === 'ready';
+  useKeyboard(keypad, press, ready);
 
   useEffect(() => {
     if (keypad.missing.length > 0) {
@@ -41,12 +44,7 @@ export function Calculator() {
           </button>
         </p>
       )}
-      <Keypad
-        rows={keypad.rows}
-        operationsLoaded={operations.status === 'ready'}
-        busy={busy}
-        onPress={press}
-      />
+      <Keypad rows={keypad.rows} operationsLoaded={ready} busy={busy} onPress={press} />
       <MoreFunctions
         operations={keypad.unplaced}
         busy={busy}

@@ -128,6 +128,40 @@ describe('Calculator', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('accepts no input until the operations are loaded, and retries with Enter', async () => {
+    serveOperations();
+    server.use(http.get('*/api/v1/operations', () => HttpResponse.error(), { once: true }));
+    const user = userEvent.setup();
+    render(<Calculator />);
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+
+    // Typing must not build an expression with the operators left out.
+    await user.keyboard('1+2');
+    expect(main()).toHaveTextContent('0');
+    expect(screen.getByRole('button', { name: '1' })).toBeDisabled();
+
+    retry.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('button', { name: '×' })).toBeEnabled();
+  });
+
+  it('shows the exact value on request', async () => {
+    serveOperations();
+    const exact = '0.6666666666666666666666666666666667';
+    serveEvaluate(exact);
+    const user = await renderReady();
+    await user.keyboard('2/3{Enter}');
+
+    const toggle = await screen.findByRole('button', { name: 'Show exact value' });
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(main()).toHaveTextContent(exact);
+
+    await user.click(screen.getByRole('button', { name: 'Show rounded value' }));
+    expect(main()).toHaveTextContent('0.66666666667');
+  });
+
   it('shows operations the layout does not place under "More functions"', async () => {
     serveOperations([...operationsFixture, unplacedOperation]);
     const sent = serveEvaluate('3');

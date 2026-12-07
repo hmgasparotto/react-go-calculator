@@ -1,5 +1,5 @@
 import type { Operation, Span } from '../../../api/client';
-import { closeParens, openParens, type Token } from './tokens';
+import { closeParens, openParens, trimDecimalPoints, type Token } from './tokens';
 
 /**
  * Keypad and display state machine. Pure: no React, no I/O. The hook that
@@ -55,10 +55,17 @@ export function calculatorReducer(
       return initialState;
     case 'evaluateStarted':
       if (!canEvaluate(state)) return state;
-      return { ...state, tokens: closeParens(state.tokens), status: 'evaluating', error: null };
+      return { ...state, status: 'evaluating', error: null };
     case 'evaluateSucceeded':
+      // Only now are the tokens rewritten as evaluated: after a failure they
+      // stay as typed, so the user can carry on from there.
       if (state.status !== 'evaluating') return state;
-      return { ...state, status: 'result', result: action.result };
+      return {
+        ...state,
+        tokens: trimDecimalPoints(closeParens(state.tokens)),
+        status: 'result',
+        result: action.result,
+      };
     case 'evaluateFailed':
       if (state.status !== 'evaluating') return state;
       return { ...state, status: 'error', error: { message: action.message, span: action.span } };
@@ -198,6 +205,14 @@ function editOperation(
       }
       // Two operators in a row: the second replaces the first.
       if (lastIsInfix) return [...tokens.slice(0, -1), op(operation)];
+      // "2 × −" then "+": the new operator replaces the operator and the negation.
+      const beforeLast = tokens.at(-2);
+      const negatedInfix =
+        last?.type === 'operation' &&
+        last.operation.kind === 'prefix' &&
+        beforeLast?.type === 'operation' &&
+        beforeLast.operation.kind === 'infix';
+      if (!prefixAlternative && negatedInfix) return [...tokens.slice(0, -2), op(operation)];
       return null;
     }
     case 'postfix':

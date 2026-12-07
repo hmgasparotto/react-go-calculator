@@ -72,8 +72,28 @@ export function openParens(tokens: readonly Token[]): number {
   return depth;
 }
 
-/** Appends the closing parentheses the user left out. */
+/**
+ * Appends the closing parentheses the user left out. An expression that ends
+ * in "(" or an operator is left alone: closing it would only make the service
+ * report a parenthesis the user never typed.
+ */
 export function closeParens(tokens: readonly Token[]): Token[] {
-  const missing = Math.max(0, openParens(tokens));
+  const missing = endsInOperand(tokens) ? Math.max(0, openParens(tokens)) : 0;
   return [...tokens, ...Array.from({ length: missing }, (): Token => ({ type: 'close' }))];
+}
+
+function endsInOperand(tokens: readonly Token[]): boolean {
+  const last = tokens.at(-1);
+  if (last === undefined) return false;
+  if (last.type === 'operation') {
+    return last.operation.kind === 'postfix' || last.operation.kind === 'constant';
+  }
+  return last.type !== 'open';
+}
+
+/** Removes the decimal point from numbers that were left as "1.". */
+export function trimDecimalPoints(tokens: readonly Token[]): Token[] {
+  return tokens.map((token) =>
+    token.type === 'number' ? { ...token, text: canonical(token) } : token,
+  );
 }

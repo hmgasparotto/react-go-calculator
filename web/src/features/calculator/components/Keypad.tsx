@@ -3,7 +3,7 @@ import styles from './Keypad.module.css';
 
 interface KeypadProps {
   rows: ResolvedKey[][];
-  /** Whether operation metadata has loaded (keys without it are disabled). */
+  /** Whether operation metadata has loaded (until then every key is disabled). */
   operationsLoaded: boolean;
   busy: boolean;
   onPress: (key: ResolvedKey) => void;
@@ -34,7 +34,7 @@ export function Keypad({ rows, operationsLoaded, busy, onPress }: KeypadProps) {
               className={styles.key}
               data-kind={key.kind}
               aria-label={name}
-              disabled={busy && key.kind !== 'clear'}
+              disabled={!operationsLoaded || (busy && key.kind !== 'clear')}
               onClick={() => onPress(key)}
             >
               {label}

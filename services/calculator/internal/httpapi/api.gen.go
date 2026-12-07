@@ -141,9 +141,12 @@ type Problem struct {
 	// Code Machine-readable error code: `invalid_request`,
 	// `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
 	// `overflow`, `invalid_operand`, `expression_too_long`, `expression_too_deep`,
-	// `evaluation_canceled`, `internal_error` or `rate_limited` (sent
-	// by the proxy with status 429 when a client exceeds the API rate
-	// limit).
+	// `evaluation_canceled`, `internal_error`, `not_found`,
+	// `method_not_allowed`, `rate_limited` (sent by the proxy with
+	// status 429 when a client exceeds the API rate limit) or
+	// `service_unavailable` (sent by the proxy with status 502 or 504
+	// when it cannot reach the service). The proxy also sends
+	// `request_too_large` for bodies over its own limit.
 	Code     *string `json:"code,omitempty"`
 	Detail   *string `json:"detail,omitempty"`
 	Instance *string `json:"instance,omitempty"`

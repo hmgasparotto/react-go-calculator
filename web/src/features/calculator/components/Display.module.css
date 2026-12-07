@@ -11,15 +11,20 @@
   text-align: right;
   font-family: var(--font-mono);
   overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 
 .expression {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0 0.4ch;
   min-height: 1.5rem;
+  max-height: 4.5rem;
+  overflow-y: auto;
   margin: 0;
+  padding-inline-end: var(--space-2); /* keeps the scrollbar off the text */
   font-size: 0.95rem;
   color: var(--color-text-muted);
 }
@@ -33,8 +38,13 @@
 
 .main {
   display: block;
-  font-size: 2rem;
-  line-height: 1.2;
+  max-height: 6rem;
+  overflow-y: auto;
+  padding-inline-end: var(--space-2);
+  /* A monospace character is about 0.6em wide. Below 1rem, wrap instead. */
+  font-size: clamp(1rem, calc((100cqi - var(--space-2)) / (var(--chars) * 0.62)), 2rem);
+  /* Tighter than this, a single line overflows by a pixel and shows a scrollbar. */
+  line-height: 1.35;
   font-weight: 500;
 }
 
@@ -46,4 +56,17 @@
 
 .display[aria-busy='true'] .main {
   opacity: 0.6;
+}
+
+.exactToggle {
+  align-self: flex-end;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
 }

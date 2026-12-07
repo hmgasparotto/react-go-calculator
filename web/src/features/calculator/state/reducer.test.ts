@@ -47,6 +47,12 @@ describe('calculatorReducer: typing', () => {
     ['minus at the start negates', [minus, d('3')], '- 3'],
     ['minus after an operator negates', [d('2'), op('mul'), minus, d('3')], '2 * - 3'],
     ['minus after a number subtracts', [d('2'), minus, d('3')], '2 - 3'],
+    [
+      'an operator replaces an operator and its negation',
+      [d('2'), op('mul'), minus, op('add'), d('3')],
+      '2 + 3',
+    ],
+    ['an operator after a leading negation is ignored', [minus, op('add'), d('3')], '- 3'],
     ['minus after a negation is ignored', [minus, minus, d('3')], '- 3'],
     ['parentheses', [open, d('1'), op('add'), d('2'), close, op('mul'), d('3')], '( 1 + 2 ) * 3'],
     ['a closing parenthesis needs an open one', [d('1'), close], '1'],
@@ -89,10 +95,30 @@ describe('calculatorReducer: typing', () => {
 describe('calculatorReducer: evaluation', () => {
   const typed = run([open, d('2'), op('add'), d('3')]);
 
-  it('closes open parentheses and waits for the answer', () => {
-    const state = run([{ type: 'evaluateStarted' }], typed);
-    expect(state.status).toBe('evaluating');
-    expect(expr(state)).toBe('( 2 + 3 )');
+  it('waits for the answer, then shows the parentheses closed', () => {
+    const evaluating = run([{ type: 'evaluateStarted' }], typed);
+    expect(evaluating.status).toBe('evaluating');
+    expect(expr(evaluating)).toBe('( 2 + 3');
+    const done = run([{ type: 'evaluateSucceeded', result: '5' }], evaluating);
+    expect(expr(done)).toBe('( 2 + 3 )');
+  });
+
+  it('keeps the expression as typed after a failure', () => {
+    const failed = run(
+      [{ type: 'evaluateStarted' }, { type: 'evaluateFailed', message: 'No.', span: null }],
+      typed,
+    );
+    expect(expr(run([d('4')], failed))).toBe('( 2 + 34');
+  });
+
+  it('drops a trailing decimal point from the evaluated expression', () => {
+    const state = run([
+      d('1'),
+      dot,
+      { type: 'evaluateStarted' },
+      { type: 'evaluateSucceeded', result: '1' },
+    ]);
+    expect(displayModel(state).expression.map((t) => t.label)).toEqual(['1', '=']);
   });
 
   it('ignores input while evaluating, except clear', () => {
