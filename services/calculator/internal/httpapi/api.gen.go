@@ -102,7 +102,7 @@ type HealthStatus string
 
 // Operation defines model for Operation.
 type Operation struct {
-	// Arity Number of arguments (functions only).
+	// Arity Number of arguments (functions only), e.g. `1` for `sqrt`.
 	Arity *int `json:"arity,omitempty"`
 
 	// Associativity Associativity (infix operators only).
@@ -140,7 +140,7 @@ type OperationsResponse struct {
 type Problem struct {
 	// Code Machine-readable error code: `invalid_request`,
 	// `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
-	// `overflow`, `expression_too_long`, `expression_too_deep`,
+	// `overflow`, `invalid_operand`, `expression_too_long`, `expression_too_deep`,
 	// `evaluation_canceled`, `internal_error` or `rate_limited` (sent
 	// by the proxy with status 429 when a client exceeds the API rate
 	// limit).
