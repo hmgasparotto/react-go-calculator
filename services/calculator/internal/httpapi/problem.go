@@ -3,15 +3,26 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+
+	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/calculator"
 )
 
-// Problem codes returned in the `code` extension of problem details.
+// Problem codes returned in the `code` extension of problem details, besides
+// the calculator's own codes (parse_error, division_by_zero, ...).
 const (
-	codeInvalidRequest  = "invalid_request"
-	codeRequestTooLarge = "request_too_large"
-	codeNotImplemented  = "not_implemented"
-	codeInternal        = "internal_error"
+	codeInvalidRequest       = "invalid_request"
+	codeRequestTooLarge      = "request_too_large"
+	codeUnsupportedMediaType = "unsupported_media_type"
+	codeInternal             = "internal_error"
 )
+
+// calculatorProblem maps a calculator error to problem details, including
+// the code and the position in the expression.
+func calculatorProblem(status int, err *calculator.Error) Problem {
+	p := newProblem(status, string(err.Code), err.Message)
+	p.Position = &Span{Start: err.Span.Start, End: err.Span.End}
+	return p
+}
 
 // newProblem builds an RFC 9457 problem with the standard title for status.
 func newProblem(status int, code, detail string) Problem {

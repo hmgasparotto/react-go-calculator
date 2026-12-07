@@ -131,10 +131,12 @@ export interface components {
             detail?: string;
             instance?: string;
             /**
-             * @description Machine-readable error code, e.g. `invalid_request`,
-             *     `parse_error`, `division_by_zero`, `expression_too_long`,
-             *     `not_implemented`, `rate_limited` (sent by the proxy with
-             *     status 429 when a client exceeds the API rate limit).
+             * @description Machine-readable error code: `invalid_request`,
+             *     `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
+             *     `overflow`, `expression_too_long`, `expression_too_deep`,
+             *     `evaluation_canceled`, `internal_error` or `rate_limited` (sent
+             *     by the proxy with status 429 when a client exceeds the API rate
+             *     limit).
              */
             code?: string;
             position?: components["schemas"]["Span"];
@@ -195,10 +197,61 @@ export interface operations {
                     "application/json": components["schemas"]["EvaluateResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
+            /**
+             * @description The request body is not valid (`code` is `invalid_request`):
+             *     malformed JSON, `expression` missing, null or not a string,
+             *     unknown fields, or data after the JSON value.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             413: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
+            /**
+             * @description The body is not sent as `application/json`
+             *     (`code` is `unsupported_media_type`).
+             */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The expression could not be evaluated. `code` is one of
+             *     `parse_error`, `division_by_zero`, `overflow`,
+             *     `expression_too_long` or `expression_too_deep`, and `position`
+             *     marks the offending part of the expression.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Unprocessable Entity",
+                     *       "status": 422,
+                     *       "code": "division_by_zero",
+                     *       "detail": "division by zero",
+                     *       "position": {
+                     *         "start": 0,
+                     *         "end": 11
+                     *       }
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             429: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

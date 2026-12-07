@@ -27,6 +27,10 @@ func TestLoadOverrides(t *testing.T) {
 		"REQUEST_TIMEOUT":   "2s",
 		"SHUTDOWN_TIMEOUT":  "1m",
 		"MAX_REQUEST_BYTES": "1024",
+
+		"PRECISION":             "16",
+		"MAX_EXPRESSION_LENGTH": "200",
+		"MAX_NESTING_DEPTH":     "20",
 	}))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
@@ -37,6 +41,10 @@ func TestLoadOverrides(t *testing.T) {
 		RequestTimeout:  2 * time.Second,
 		ShutdownTimeout: time.Minute,
 		MaxRequestBytes: 1024,
+
+		Precision:           16,
+		MaxExpressionLength: 200,
+		MaxNestingDepth:     20,
 	}
 	if cfg != want {
 		t.Errorf("Load() = %+v, want %+v", cfg, want)
@@ -55,6 +63,10 @@ func TestLoadInvalid(t *testing.T) {
 		{"bad request timeout", "REQUEST_TIMEOUT", "soon"},
 		{"zero shutdown timeout", "SHUTDOWN_TIMEOUT", "0s"},
 		{"negative body limit", "MAX_REQUEST_BYTES", "-1"},
+		{"zero precision", "PRECISION", "0"},
+		{"precision too large", "PRECISION", "5000"},
+		{"expression length not a number", "MAX_EXPRESSION_LENGTH", "long"},
+		{"zero nesting depth", "MAX_NESTING_DEPTH", "0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

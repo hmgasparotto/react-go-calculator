@@ -23,6 +23,15 @@ type Config struct {
 	ShutdownTimeout time.Duration
 	// MaxRequestBytes limits the request body size. Env: MAX_REQUEST_BYTES (default 65536).
 	MaxRequestBytes int64
+	// Precision is the number of significant digits of results.
+	// Env: PRECISION (1-1000, default 34).
+	Precision int
+	// MaxExpressionLength is the maximum expression length in characters.
+	// Env: MAX_EXPRESSION_LENGTH (default 1000).
+	MaxExpressionLength int
+	// MaxNestingDepth bounds nesting of parentheses and operators.
+	// Env: MAX_NESTING_DEPTH (1-10000, default 100).
+	MaxNestingDepth int
 }
 
 // Default returns the configuration used when no environment variable is set.
@@ -33,6 +42,10 @@ func Default() Config {
 		RequestTimeout:  5 * time.Second,
 		ShutdownTimeout: 10 * time.Second,
 		MaxRequestBytes: 64 << 10,
+
+		Precision:           34,
+		MaxExpressionLength: 1000,
+		MaxNestingDepth:     100,
 	}
 }
 
@@ -82,6 +95,26 @@ func Load(getenv func(string) string) (Config, error) {
 			errs = append(errs, fmt.Errorf("MAX_REQUEST_BYTES: must be a positive integer, got %q", v))
 		} else {
 			cfg.MaxRequestBytes = n
+		}
+	}
+
+	intVars := []struct {
+		key      string
+		min, max int
+		dst      *int
+	}{
+		{"PRECISION", 1, 1000, &cfg.Precision},
+		{"MAX_EXPRESSION_LENGTH", 1, 1 << 20, &cfg.MaxExpressionLength},
+		{"MAX_NESTING_DEPTH", 1, 10000, &cfg.MaxNestingDepth},
+	}
+	for _, iv := range intVars {
+		if v := getenv(iv.key); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < iv.min || n > iv.max {
+				errs = append(errs, fmt.Errorf("%s: must be an integer between %d and %d, got %q", iv.key, iv.min, iv.max, v))
+			} else {
+				*iv.dst = n
+			}
 		}
 	}
 

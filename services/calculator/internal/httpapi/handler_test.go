@@ -1,16 +1,25 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/calculator"
 )
 
-func newTestHandler() http.Handler {
-	return NewHandler(NewServer(), Options{MaxRequestBytes: 1024})
+func newTestHandler(t *testing.T) http.Handler {
+	t.Helper()
+	calc, err := calculator.New(calculator.Config{Precision: 34, MaxLength: 50, MaxDepth: 10})
+	if err != nil {
+		t.Fatalf("calculator.New() error = %v", err)
+	}
+	return NewHandler(NewServer(calc), Options{MaxRequestBytes: 1024})
 }
 
 func do(t *testing.T, h http.Handler, method, path, body string) *httptest.ResponseRecorder {
@@ -40,7 +49,7 @@ func decodeProblem(t *testing.T, rec *httptest.ResponseRecorder) Problem {
 }
 
 func TestHealthEndpoints(t *testing.T) {
-	h := newTestHandler()
+	h := newTestHandler(t)
 	for _, path := range []string{"/healthz", "/readyz"} {
 		t.Run(path, func(t *testing.T) {
 			rec := do(t, h, http.MethodGet, path, "")
@@ -58,24 +67,53 @@ func TestHealthEndpoints(t *testing.T) {
 	}
 }
 
-func TestProblemResponses(t *testing.T) {
+func TestEvaluate(t *testing.T) {
+	h := newTestHandler(t)
+	tests := []struct {
+		expression string
+		want       string
+	}{
+		{"2 + 3 * (4 - 1)", "11"},
+		{"0.1 + 0.2", "0.3"},
+		{"2 / 3", "0.6666666666666666666666666666666667"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.expression, func(t *testing.T) {
+			body, _ := json.Marshal(EvaluateRequest{Expression: tt.expression})
+			rec := do(t, h, http.MethodPost, "/v1/evaluate", string(body))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200; body %s", rec.Code, rec.Body)
+			}
+			var got EvaluateResponse
+			if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if got.Result != tt.want {
+				t.Errorf("result = %q, want %q", got.Result, tt.want)
+			}
+		})
+	}
+}
+
+func TestEvaluateProblems(t *testing.T) {
 	tests := []struct {
 		name       string
-		method     string
-		path       string
 		body       string
 		wantStatus int
 		wantCode   string
+		wantSpan   *Span
 	}{
-		{"evaluate not implemented", http.MethodPost, "/v1/evaluate", `{"expression":"1 + 1"}`, http.StatusNotImplemented, codeNotImplemented},
-		{"operations not implemented", http.MethodGet, "/v1/operations", "", http.StatusNotImplemented, codeNotImplemented},
-		{"malformed JSON", http.MethodPost, "/v1/evaluate", `{"expression":`, http.StatusBadRequest, codeInvalidRequest},
-		{"body too large", http.MethodPost, "/v1/evaluate", `{"expression":"` + strings.Repeat("1", 2048) + `"}`, http.StatusRequestEntityTooLarge, codeRequestTooLarge},
+		{"division by zero", `{"expression":"1 / (2 - 2)"}`, http.StatusUnprocessableEntity, "division_by_zero", &Span{Start: 0, End: 11}},
+		{"syntax error", `{"expression":"1 +"}`, http.StatusUnprocessableEntity, "parse_error", &Span{Start: 3, End: 3}},
+		{"empty expression", `{"expression":""}`, http.StatusUnprocessableEntity, "parse_error", &Span{Start: 0, End: 0}},
+		{"too long", `{"expression":"` + strings.Repeat("1", 60) + `"}`, http.StatusUnprocessableEntity, "expression_too_long", &Span{Start: 50, End: 60}},
+		{"malformed JSON", `{"expression":`, http.StatusBadRequest, codeInvalidRequest, nil},
+		{"body too large", `{"expression":"` + strings.Repeat("1", 2048) + `"}`, http.StatusRequestEntityTooLarge, codeRequestTooLarge, nil},
 	}
-	h := newTestHandler()
+	h := newTestHandler(t)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := do(t, h, tt.method, tt.path, tt.body)
+			rec := do(t, h, http.MethodPost, "/v1/evaluate", tt.body)
 			if rec.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
 			}
@@ -86,12 +124,127 @@ func TestProblemResponses(t *testing.T) {
 			if p.Code == nil || *p.Code != tt.wantCode {
 				t.Errorf("problem.code = %v, want %q", p.Code, tt.wantCode)
 			}
+			switch {
+			case tt.wantSpan == nil && p.Position != nil:
+				t.Errorf("problem.position = %+v, want none", *p.Position)
+			case tt.wantSpan != nil && (p.Position == nil || *p.Position != *tt.wantSpan):
+				t.Errorf("problem.position = %v, want %+v", p.Position, *tt.wantSpan)
+			}
 		})
 	}
 }
 
+func TestEvaluateRequestValidation(t *testing.T) {
+	tests := []struct {
+		name        string
+		contentType string
+		body        string
+		wantStatus  int
+		wantCode    string
+	}{
+		{"missing expression", "application/json", `{}`, http.StatusBadRequest, codeInvalidRequest},
+		{"null expression", "application/json", `{"expression":null}`, http.StatusBadRequest, codeInvalidRequest},
+		{"expression not a string", "application/json", `{"expression":5}`, http.StatusBadRequest, codeInvalidRequest},
+		{"unknown field", "application/json", `{"expression":"1","foo":2}`, http.StatusBadRequest, codeInvalidRequest},
+		{"trailing data", "application/json", `{"expression":"1"} {}`, http.StatusBadRequest, codeInvalidRequest},
+		{"not an object", "application/json", `["1+1"]`, http.StatusBadRequest, codeInvalidRequest},
+		{"no content type", "", `{"expression":"1"}`, http.StatusUnsupportedMediaType, codeUnsupportedMediaType},
+		{"text content type", "text/plain", `{"expression":"1"}`, http.StatusUnsupportedMediaType, codeUnsupportedMediaType},
+		{"form content type", "application/x-www-form-urlencoded", `expression=1`, http.StatusUnsupportedMediaType, codeUnsupportedMediaType},
+	}
+	h := newTestHandler(t)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/v1/evaluate", strings.NewReader(tt.body))
+			if tt.contentType != "" {
+				req.Header.Set("Content-Type", tt.contentType)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body %s", rec.Code, tt.wantStatus, rec.Body)
+			}
+			p := decodeProblem(t, rec)
+			if p.Code == nil || *p.Code != tt.wantCode {
+				t.Errorf("problem.code = %v, want %q", p.Code, tt.wantCode)
+			}
+			if p.Detail == nil || *p.Detail == "" {
+				t.Error("problem.detail is empty, want an explanation")
+			}
+		})
+	}
+}
+
+func TestEvaluateAcceptsJSONWithCharset(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/v1/evaluate", strings.NewReader(`{"expression":"1 + 1"}`))
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	rec := httptest.NewRecorder()
+	newTestHandler(t).ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body %s", rec.Code, rec.Body)
+	}
+}
+
+// stubCalculator returns fixed results, to test error mapping in isolation.
+type stubCalculator struct{ err error }
+
+func (s stubCalculator) Evaluate(context.Context, string) (string, error) { return "", s.err }
+func (s stubCalculator) Operations() []calculator.Operation               { return nil }
+
+func TestEvaluateErrorMapping(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{"canceled maps to 503", &calculator.Error{Code: calculator.CodeCanceled}, http.StatusServiceUnavailable, "evaluation_canceled"},
+		{"unexpected error maps to 500", errors.New("boom"), http.StatusInternalServerError, codeInternal},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := NewHandler(NewServer(stubCalculator{err: tt.err}), Options{})
+			rec := do(t, h, http.MethodPost, "/v1/evaluate", `{"expression":"1"}`)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+			if p := decodeProblem(t, rec); p.Code == nil || *p.Code != tt.wantCode {
+				t.Errorf("problem.code = %v, want %q", p.Code, tt.wantCode)
+			}
+		})
+	}
+}
+
+func TestListOperations(t *testing.T) {
+	rec := do(t, newTestHandler(t), http.MethodGet, "/v1/operations", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	var got OperationsResponse
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	byID := make(map[string]Operation)
+	for _, op := range got.Operations {
+		byID[op.Id] = op
+	}
+	if len(byID) != 5 {
+		t.Fatalf("got %d operations, want 5: %+v", len(byID), got.Operations)
+	}
+	div := byID["div"]
+	if div.Kind != OperationKindInfix || div.Symbol != "/" || div.Label != "÷" ||
+		div.Precedence == nil || *div.Precedence != 2 ||
+		div.Associativity == nil || *div.Associativity != OperationAssociativityLeft {
+		t.Errorf("div = %+v, want infix / ÷ precedence 2 left", div)
+	}
+	neg := byID["neg"]
+	if neg.Kind != OperationKindPrefix || neg.Symbol != "-" || neg.Associativity != nil {
+		t.Errorf("neg = %+v, want prefix - without associativity", neg)
+	}
+}
+
 func TestRequestID(t *testing.T) {
-	h := newTestHandler()
+	h := newTestHandler(t)
 
 	t.Run("propagates a valid incoming ID", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)

@@ -138,10 +138,12 @@ type OperationsResponse struct {
 
 // Problem RFC 9457 problem details, with calculator-specific extensions.
 type Problem struct {
-	// Code Machine-readable error code, e.g. `invalid_request`,
-	// `parse_error`, `division_by_zero`, `expression_too_long`,
-	// `not_implemented`, `rate_limited` (sent by the proxy with
-	// status 429 when a client exceeds the API rate limit).
+	// Code Machine-readable error code: `invalid_request`,
+	// `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
+	// `overflow`, `expression_too_long`, `expression_too_deep`,
+	// `evaluation_canceled`, `internal_error` or `rate_limited` (sent
+	// by the proxy with status 429 when a client exceeds the API rate
+	// limit).
 	Code     *string `json:"code,omitempty"`
 	Detail   *string `json:"detail,omitempty"`
 	Instance *string `json:"instance,omitempty"`
@@ -453,14 +455,12 @@ func (response Evaluate200JSONResponse) VisitEvaluateResponse(w http.ResponseWri
 	return err
 }
 
-type Evaluate400ApplicationProblemPlusJSONResponse struct {
-	ProblemApplicationProblemPlusJSONResponse
-}
+type Evaluate400ApplicationProblemPlusJSONResponse Problem
 
 func (response Evaluate400ApplicationProblemPlusJSONResponse) VisitEvaluateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -469,16 +469,32 @@ func (response Evaluate400ApplicationProblemPlusJSONResponse) VisitEvaluateRespo
 	return err
 }
 
-type Evaluate413ApplicationProblemPlusJSONResponse Problem
+type Evaluate413ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
 
 func (response Evaluate413ApplicationProblemPlusJSONResponse) VisitEvaluateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Evaluate415ApplicationProblemPlusJSONResponse Problem
+
+func (response Evaluate415ApplicationProblemPlusJSONResponse) VisitEvaluateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(413)
+	w.WriteHeader(415)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -507,6 +523,20 @@ func (response Evaluate429ApplicationProblemPlusJSONResponse) VisitEvaluateRespo
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Evaluate503ApplicationProblemPlusJSONResponse Problem
+
+func (response Evaluate503ApplicationProblemPlusJSONResponse) VisitEvaluateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }

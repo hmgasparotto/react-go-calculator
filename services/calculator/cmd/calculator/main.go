@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/calculator"
 	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/config"
 	"github.com/hmgasparotto/react-go-calculator/services/calculator/internal/httpapi"
 )
@@ -46,7 +47,16 @@ func run(cfg config.Config, logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	handler := httpapi.NewHandler(httpapi.NewServer(), httpapi.Options{
+	calc, err := calculator.New(calculator.Config{
+		Precision: uint32(cfg.Precision),
+		MaxLength: cfg.MaxExpressionLength,
+		MaxDepth:  cfg.MaxNestingDepth,
+	})
+	if err != nil {
+		return fmt.Errorf("creating calculator: %w", err)
+	}
+
+	handler := httpapi.NewHandler(httpapi.NewServer(calc), httpapi.Options{
 		Logger:          logger,
 		RequestTimeout:  cfg.RequestTimeout,
 		MaxRequestBytes: cfg.MaxRequestBytes,
