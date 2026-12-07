@@ -101,7 +101,7 @@ export interface components {
             symbol: string;
             /** @description Text for display, e.g. `×` or `√`. */
             label: string;
-            /** @description Number of arguments (functions only). */
+            /** @description Number of arguments (functions only), e.g. `1` for `sqrt`. */
             arity?: number;
             /** @description Binding strength; higher binds tighter (operators only). */
             precedence?: number;
@@ -133,7 +133,7 @@ export interface components {
             /**
              * @description Machine-readable error code: `invalid_request`,
              *     `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
-             *     `overflow`, `expression_too_long`, `expression_too_deep`,
+             *     `overflow`, `invalid_operand`, `expression_too_long`, `expression_too_deep`,
              *     `evaluation_canceled`, `internal_error`, `not_found`,
              *     `method_not_allowed`, `rate_limited` (sent by the proxy with
              *     status 429 when a client exceeds the API rate limit) or
@@ -230,6 +230,8 @@ export interface operations {
             /**
              * @description The expression could not be evaluated. `code` is one of
              *     `parse_error`, `division_by_zero`, `overflow`,
+             *     `invalid_operand` (an operand is outside the operation's
+             *     domain, e.g. the square root of a negative number),
              *     `expression_too_long` or `expression_too_deep`, and `position`
              *     marks the offending part of the expression.
              */

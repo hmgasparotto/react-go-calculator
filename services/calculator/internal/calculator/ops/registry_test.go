@@ -15,7 +15,7 @@ func TestDefaultRegistry(t *testing.T) {
 	for _, op := range reg.All() {
 		ids = append(ids, op.ID)
 	}
-	if want := []string{"add", "sub", "mul", "div", "neg"}; !slices.Equal(ids, want) {
+	if want := []string{"add", "sub", "mul", "div", "neg", "pow", "sqrt", "pct"}; !slices.Equal(ids, want) {
 		t.Errorf("ids = %v, want %v", ids, want)
 	}
 
@@ -28,6 +28,12 @@ func TestDefaultRegistry(t *testing.T) {
 	}
 	if _, ok := reg.Lookup("+", Prefix); ok {
 		t.Error(`Lookup("+", Prefix) found an operation, want none`)
+	}
+	if op, ok := reg.Lookup("%", Postfix); !ok || op.ID != "pct" || op.Arity() != 1 {
+		t.Errorf(`Lookup("%%", Postfix) = %q, %v; want pct with arity 1`, op.ID, ok)
+	}
+	if op, ok := reg.Lookup("sqrt", Function); !ok || op.ID != "sqrt" || op.Arity() != 1 {
+		t.Errorf(`Lookup("sqrt", Function) = %q, %v; want sqrt with arity 1`, op.ID, ok)
 	}
 }
 
@@ -48,6 +54,8 @@ func TestNewRegistryRejectsInvalid(t *testing.T) {
 	noAssoc.Associativity = ""
 	noApply := Add()
 	noApply.Apply = nil
+	constant := Add()
+	constant.Kind = "constant"
 	sameSymbol := Mul()
 	sameSymbol.ID, sameSymbol.Symbol = "times", "+"
 
@@ -61,6 +69,7 @@ func TestNewRegistryRejectsInvalid(t *testing.T) {
 		{"duplicate symbol and kind", Settings{Precision: 10}, []Operation{Add(), sameSymbol}},
 		{"infix without associativity", Settings{Precision: 10}, []Operation{noAssoc}},
 		{"missing Apply", Settings{Precision: 10}, []Operation{noApply}},
+		{"unsupported kind", Settings{Precision: 10}, []Operation{constant}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

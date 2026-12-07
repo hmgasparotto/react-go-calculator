@@ -80,8 +80,13 @@ func toAPIOperation(op calculator.Operation) Operation {
 		category := op.Category
 		out.Category = &category
 	}
-	precedence := op.Precedence
-	out.Precedence = &precedence
+	if op.Kind == calculator.KindFunction {
+		arity := op.Arity()
+		out.Arity = &arity
+	} else {
+		precedence := op.Precedence
+		out.Precedence = &precedence
+	}
 	if op.Associativity != "" {
 		assoc := OperationAssociativity(op.Associativity)
 		out.Associativity = &assoc

@@ -17,8 +17,14 @@ type Kind string
 
 // Operation kinds supported by the parser.
 const (
-	Infix  Kind = "infix"
+	// Infix operations sit between two operands: 1 + 2.
+	Infix Kind = "infix"
+	// Prefix operations precede their operand: -2.
 	Prefix Kind = "prefix"
+	// Postfix operations follow their operand: 50%.
+	Postfix Kind = "postfix"
+	// Function operations take one parenthesized argument: sqrt(2).
+	Function Kind = "function"
 )
 
 // Associativity of an infix operation.
@@ -31,8 +37,8 @@ const (
 )
 
 // ApplyFunc computes an operation's result. args has exactly Arity()
-// elements. Implementations must return ErrDivisionByZero or ErrOverflow
-// (possibly via check) for domain errors.
+// elements. Implementations must return ErrDivisionByZero, ErrOverflow or
+// ErrInvalidOperand (possibly via check) for domain errors.
 type ApplyFunc func(ctx *apd.Context, args []*Value) (*Value, error)
 
 // Operation describes one operation and implements it.
@@ -45,7 +51,7 @@ type Operation struct {
 	Symbol string
 	// Label is the text for display, e.g. "×".
 	Label string
-	// Precedence: higher binds tighter.
+	// Precedence: higher binds tighter (infix, prefix and postfix).
 	Precedence int
 	// Associativity applies to infix operations.
 	Associativity Associativity
@@ -55,7 +61,8 @@ type Operation struct {
 	Apply ApplyFunc
 }
 
-// Arity is the number of operands the operation takes.
+// Arity is the number of operands the operation takes. Functions take one
+// argument (the parser has no argument separator).
 func (o Operation) Arity() int {
 	if o.Kind == Infix {
 		return 2
@@ -68,6 +75,9 @@ var (
 	ErrDivisionByZero = errors.New("division by zero")
 	ErrOverflow       = errors.New("result is too large")
 	ErrUndefined      = errors.New("result is undefined")
+	// ErrInvalidOperand: an operand is outside the operation's domain, e.g.
+	// the square root of a negative number.
+	ErrInvalidOperand = errors.New("operand is outside the operation's domain")
 )
 
 // Settings configure decimal arithmetic.
@@ -140,7 +150,7 @@ func validate(op Operation) error {
 		return fmt.Errorf("operation %q: empty label", op.ID)
 	case op.Apply == nil:
 		return fmt.Errorf("operation %q: no Apply function", op.ID)
-	case op.Kind != Infix && op.Kind != Prefix:
+	case op.Kind != Infix && op.Kind != Prefix && op.Kind != Postfix && op.Kind != Function:
 		return fmt.Errorf("operation %q: unsupported kind %q", op.ID, op.Kind)
 	case op.Kind == Infix && op.Associativity != Left && op.Associativity != Right:
 		return fmt.Errorf("operation %q: infix operation needs an associativity", op.ID)
@@ -148,9 +158,10 @@ func validate(op Operation) error {
 	return nil
 }
 
-// Default returns a registry with the standard operations (ADR-0008).
+// Default returns a registry with the standard operations (ADR-0008,
+// ADR-0013).
 func Default(settings Settings) (*Registry, error) {
-	return NewRegistry(settings, Add(), Sub(), Mul(), Div(), Neg())
+	return NewRegistry(settings, Add(), Sub(), Mul(), Div(), Neg(), Pow(), Sqrt(), Pct())
 }
 
 // All returns the operations in registration order.

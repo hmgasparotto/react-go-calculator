@@ -24,7 +24,8 @@ type Number struct {
 	Pos  token.Span
 }
 
-// Unary applies a prefix operation, e.g. negation.
+// Unary applies a one-operand operation: prefix (-2), postfix (50%) or a
+// function call (sqrt(2)).
 type Unary struct {
 	// Op is the operation id, e.g. "neg".
 	Op      string

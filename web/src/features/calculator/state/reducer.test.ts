@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureOperation, sqrtOperation } from '../../../test/fixtures';
+import { fixtureOperation } from '../../../test/fixtures';
 import { displayModel } from './display';
 import {
   calculatorReducer,
@@ -59,11 +59,22 @@ describe('calculatorReducer: typing', () => {
     ['a closing parenthesis needs an operand', [open, d('1'), op('add'), close], '( 1 +'],
     ['no implicit multiplication', [d('2'), open, d('3')], '23'],
     ['no digits right after a parenthesis', [open, d('1'), close, d('2')], '( 1 )'],
+    ['functions open their parenthesis', [op('sqrt'), d('4'), close], 'sqrt ( 4 )'],
+    ['a function after an operator', [d('2'), op('mul'), op('sqrt'), d('9')], '2 * sqrt ( 9'],
+    ['no function right after a number', [d('2'), op('sqrt')], '2'],
+    ['powers', [d('2'), op('pow'), minus, d('3')], '2 ^ - 3'],
     [
-      'functions open their parenthesis',
-      [{ type: 'operation', operation: sqrtOperation }, d('4'), close],
-      'sqrt ( 4 )',
+      'percent after a number',
+      [d('2'), d('0'), d('0'), op('add'), d('1'), d('0'), op('pct')],
+      '200 + 10 %',
     ],
+    [
+      'percent after a parenthesis',
+      [open, d('1'), close, op('pct'), op('mul'), d('3')],
+      '( 1 ) % * 3',
+    ],
+    ['percent needs an operand', [op('pct'), d('5'), op('add'), op('pct')], '5 +'],
+    ['no digits right after percent', [d('5'), op('pct'), d('2')], '5 %'],
   ])('%s', (_, actions, want) => {
     expect(expr(run(actions))).toBe(want);
   });
@@ -150,6 +161,17 @@ describe('calculatorReducer: evaluation', () => {
     expect(displayModel(next).main).toBe('0.66666666667 × 3');
   });
 
+  it('continues from a result with a power or a percent, and restarts with a function', () => {
+    const result = run([
+      d('8'),
+      { type: 'evaluateStarted' },
+      { type: 'evaluateSucceeded', result: '8' },
+    ]);
+    expect(expr(run([op('pow'), d('2')], result))).toBe('8 ^ 2');
+    expect(expr(run([op('pct')], result))).toBe('8 %');
+    expect(expr(run([op('sqrt'), d('4')], result))).toBe('sqrt ( 4');
+  });
+
   it('starts a new expression with a digit after a result', () => {
     const result = run([
       d('2'),
@@ -197,6 +219,7 @@ describe('displayModel', () => {
 
   it('shows labels, not symbols, while typing', () => {
     expect(displayModel(run([d('6'), op('div'), minus, d('2')])).main).toBe('6 ÷ − 2');
+    expect(displayModel(run([op('sqrt'), d('4'), close, op('pct')])).main).toBe('√ ( 4 ) %');
   });
 
   it('shows the expression and the shortened result, keeping the exact value', () => {

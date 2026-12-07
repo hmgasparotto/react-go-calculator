@@ -76,6 +76,7 @@ func TestEvaluate(t *testing.T) {
 		{"2 + 3 * (4 - 1)", "11"},
 		{"0.1 + 0.2", "0.3"},
 		{"2 / 3", "0.6666666666666666666666666666666667"},
+		{"sqrt(16) + 2 ^ 3 + 50%", "12.5"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.expression, func(t *testing.T) {
@@ -104,6 +105,8 @@ func TestEvaluateProblems(t *testing.T) {
 		wantSpan   *Span
 	}{
 		{"division by zero", `{"expression":"1 / (2 - 2)"}`, http.StatusUnprocessableEntity, "division_by_zero", &Span{Start: 0, End: 11}},
+		{"invalid operand", `{"expression":"1 + sqrt(-4)"}`, http.StatusUnprocessableEntity, "invalid_operand", &Span{Start: 4, End: 12}},
+		{"overflow", `{"expression":"9 ^ 9 ^ 9"}`, http.StatusUnprocessableEntity, "overflow", &Span{Start: 0, End: 9}},
 		{"syntax error", `{"expression":"1 +"}`, http.StatusUnprocessableEntity, "parse_error", &Span{Start: 3, End: 3}},
 		{"empty expression", `{"expression":""}`, http.StatusUnprocessableEntity, "parse_error", &Span{Start: 0, End: 0}},
 		{"too long", `{"expression":"` + strings.Repeat("1", 60) + `"}`, http.StatusUnprocessableEntity, "expression_too_long", &Span{Start: 50, End: 60}},
@@ -264,8 +267,8 @@ func TestListOperations(t *testing.T) {
 	for _, op := range got.Operations {
 		byID[op.Id] = op
 	}
-	if len(byID) != 5 {
-		t.Fatalf("got %d operations, want 5: %+v", len(byID), got.Operations)
+	if len(byID) != 8 {
+		t.Fatalf("got %d operations, want 8: %+v", len(byID), got.Operations)
 	}
 	div := byID["div"]
 	if div.Kind != OperationKindInfix || div.Symbol != "/" || div.Label != "÷" ||
@@ -276,6 +279,22 @@ func TestListOperations(t *testing.T) {
 	neg := byID["neg"]
 	if neg.Kind != OperationKindPrefix || neg.Symbol != "-" || neg.Associativity != nil {
 		t.Errorf("neg = %+v, want prefix - without associativity", neg)
+	}
+	pow := byID["pow"]
+	if pow.Kind != OperationKindInfix || pow.Symbol != "^" ||
+		pow.Precedence == nil || *pow.Precedence != 4 ||
+		pow.Associativity == nil || *pow.Associativity != OperationAssociativityRight {
+		t.Errorf("pow = %+v, want infix ^ precedence 4 right", pow)
+	}
+	sqrt := byID["sqrt"]
+	if sqrt.Kind != OperationKindFunction || sqrt.Symbol != "sqrt" || sqrt.Label != "√" ||
+		sqrt.Arity == nil || *sqrt.Arity != 1 || sqrt.Precedence != nil {
+		t.Errorf("sqrt = %+v, want function sqrt √ with arity 1 and no precedence", sqrt)
+	}
+	pct := byID["pct"]
+	if pct.Kind != OperationKindPostfix || pct.Symbol != "%" || pct.Arity != nil ||
+		pct.Precedence == nil || *pct.Precedence != 5 {
+		t.Errorf("pct = %+v, want postfix %% precedence 5 without arity", pct)
 	}
 }
 

@@ -1,6 +1,6 @@
 # ADR-0008: First version supports only + − × ÷ and parentheses
 
-- Status: Accepted
+- Status: Superseded by ADR-0013
 - Date: 2026-12-07
 
 ## Context
