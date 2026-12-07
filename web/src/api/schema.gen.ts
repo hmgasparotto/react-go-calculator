@@ -134,9 +134,12 @@ export interface components {
              * @description Machine-readable error code: `invalid_request`,
              *     `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
              *     `overflow`, `expression_too_long`, `expression_too_deep`,
-             *     `evaluation_canceled`, `internal_error` or `rate_limited` (sent
-             *     by the proxy with status 429 when a client exceeds the API rate
-             *     limit).
+             *     `evaluation_canceled`, `internal_error`, `not_found`,
+             *     `method_not_allowed`, `rate_limited` (sent by the proxy with
+             *     status 429 when a client exceeds the API rate limit) or
+             *     `service_unavailable` (sent by the proxy with status 502 or 504
+             *     when it cannot reach the service). The proxy also sends
+             *     `request_too_large` for bodies over its own limit.
              */
             code?: string;
             position?: components["schemas"]["Span"];
@@ -199,8 +202,9 @@ export interface operations {
             };
             /**
              * @description The request body is not valid (`code` is `invalid_request`):
-             *     malformed JSON, `expression` missing, null or not a string,
-             *     unknown fields, or data after the JSON value.
+             *     malformed JSON, `expression` missing, null, repeated or not a
+             *     string, unknown fields (names are case-sensitive), or data after
+             *     the JSON value.
              */
             400: {
                 headers: {

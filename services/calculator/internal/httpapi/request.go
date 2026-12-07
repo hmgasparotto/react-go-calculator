@@ -41,30 +41,49 @@ var bodyRules = map[string]bodyRule{
 	http.MethodPost + " /v1/evaluate": validateEvaluateBody,
 }
 
-// validateEvaluateBody requires exactly one non-null "expression" string.
-func validateEvaluateBody(body []byte) error {
-	var req struct {
-		Expression *string `json:"expression"`
-	}
-	if err := decodeStrict(body, &req); err != nil {
-		return err
-	}
-	if req.Expression == nil {
-		return errors.New(`"expression" is required and must be a string`)
-	}
-	return nil
-}
+var (
+	errInvalidJSON        = errors.New("the request body is not valid JSON")
+	errExpressionRequired = errors.New(`"expression" is required and must be a string`)
+)
 
-// decodeStrict decodes a single JSON value into v, rejecting unknown fields
-// and trailing data.
-func decodeStrict(body []byte, v any) error {
-	dec := json.NewDecoder(bytes.NewReader(body))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
-		return fmt.Errorf("invalid JSON body: %w", err)
+// validateEvaluateBody requires exactly one non-null "expression" string.
+// Its error messages are shown to clients.
+func validateEvaluateBody(body []byte) error {
+	// Valid rejects anything but one JSON value, including trailing data.
+	if !json.Valid(body) {
+		return errInvalidJSON
 	}
-	if dec.More() {
-		return errors.New("invalid JSON body: unexpected data after the JSON value")
+
+	// Walk the object by hand: decoding into a struct would match field
+	// names case-insensitively and accept repeated fields.
+	dec := json.NewDecoder(bytes.NewReader(body))
+	if start, err := dec.Token(); err != nil || start != json.Delim('{') {
+		return errors.New("the request body must be a JSON object")
+	}
+	seen := false
+	for dec.More() {
+		name, err := dec.Token()
+		if err != nil {
+			return errInvalidJSON
+		}
+		if name != "expression" {
+			return fmt.Errorf("unknown field %q", name)
+		}
+		if seen {
+			return errors.New(`"expression" is given more than once`)
+		}
+		seen = true
+
+		var value any
+		if err := dec.Decode(&value); err != nil {
+			return errExpressionRequired
+		}
+		if _, ok := value.(string); !ok {
+			return errExpressionRequired
+		}
+	}
+	if !seen {
+		return errExpressionRequired
 	}
 	return nil
 }

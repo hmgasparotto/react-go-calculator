@@ -72,4 +72,11 @@ describe('parentheses', () => {
     expect(openParens(tokens)).toBe(1);
     expect(toExpression(closeParens(tokens)).text).toBe('( ( 1 ) )');
   });
+
+  it.each<[string, Token[]]>([
+    ['an open parenthesis', [{ type: 'open' }]],
+    ['an operator', [{ type: 'open' }, num('1'), op('add')]],
+  ])('does not close an expression that ends in %s', (_, tokens) => {
+    expect(closeParens(tokens)).toEqual(tokens);
+  });
 });
