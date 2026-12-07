@@ -138,9 +138,10 @@ type OperationsResponse struct {
 
 // Problem RFC 9457 problem details, with calculator-specific extensions.
 type Problem struct {
-	// Code Machine-readable error code, e.g. `invalid_request`,
-	// `parse_error`, `division_by_zero`, `expression_too_long`,
-	// `not_implemented`.
+	// Code Machine-readable error code: `invalid_request`,
+	// `request_too_large`, `parse_error`, `division_by_zero`,
+	// `overflow`, `expression_too_long`, `expression_too_deep`,
+	// `evaluation_canceled` or `internal_error`.
 	Code     *string `json:"code,omitempty"`
 	Detail   *string `json:"detail,omitempty"`
 	Instance *string `json:"instance,omitempty"`
@@ -492,6 +493,20 @@ func (response Evaluate422ApplicationProblemPlusJSONResponse) VisitEvaluateRespo
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Evaluate503ApplicationProblemPlusJSONResponse Problem
+
+func (response Evaluate503ApplicationProblemPlusJSONResponse) VisitEvaluateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }

@@ -131,9 +131,10 @@ export interface components {
             detail?: string;
             instance?: string;
             /**
-             * @description Machine-readable error code, e.g. `invalid_request`,
-             *     `parse_error`, `division_by_zero`, `expression_too_long`,
-             *     `not_implemented`.
+             * @description Machine-readable error code: `invalid_request`,
+             *     `request_too_large`, `parse_error`, `division_by_zero`,
+             *     `overflow`, `expression_too_long`, `expression_too_deep`,
+             *     `evaluation_canceled` or `internal_error`.
              */
             code?: string;
             position?: components["schemas"]["Span"];
@@ -196,7 +197,34 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
+            /**
+             * @description The expression could not be evaluated. `code` is one of
+             *     `parse_error`, `division_by_zero`, `overflow`,
+             *     `expression_too_long` or `expression_too_deep`, and `position`
+             *     marks the offending part of the expression.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Unprocessable Entity",
+                     *       "status": 422,
+                     *       "code": "division_by_zero",
+                     *       "detail": "division by zero",
+                     *       "position": {
+                     *         "start": 0,
+                     *         "end": 11
+                     *       }
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

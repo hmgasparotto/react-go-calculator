@@ -109,6 +109,9 @@ The Go service is configured through environment variables:
 | `REQUEST_TIMEOUT` | `5s` | Maximum time to handle one request |
 | `SHUTDOWN_TIMEOUT` | `10s` | Maximum time for graceful shutdown |
 | `MAX_REQUEST_BYTES` | `65536` | Maximum request body size |
+| `PRECISION` | `34` | Significant digits of results (rounded half to even) |
+| `MAX_EXPRESSION_LENGTH` | `1000` | Maximum expression length, in characters |
+| `MAX_NESTING_DEPTH` | `100` | Maximum nesting of parentheses and operators |
 
 The web container reads `CALCULATOR_UPSTREAM` (default
 `http://calculator:8080`), the internal address nginx forwards `/api/` to.

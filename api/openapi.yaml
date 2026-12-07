@@ -7,7 +7,13 @@ info:
     arithmetic.
 
     - Expressions are sent as strings in canonical syntax, built from the
-      `symbol` of each operation returned by `GET /v1/operations`.
+      `symbol` of each operation returned by `GET /v1/operations`, number
+      literals and parentheses. Numbers are plain decimals (`12`, `3.5`,
+      `.5`); scientific notation and implicit multiplication (`2(3)`) are
+      not accepted. Whitespace is ignored.
+    - Results have 34 significant digits by default, rounded half to even,
+      and are returned as normalized plain decimals: no exponent, no
+      trailing fractional zeros (`2/3` → `0.6666666666666666666666666666666667`).
     - Numbers are always represented as strings, never as JSON numbers, so
       no precision is lost in clients.
     - Errors use RFC 9457 problem details (`application/problem+json`).
@@ -52,6 +58,23 @@ paths:
         '413':
           $ref: '#/components/responses/Problem'
         '422':
+          description: |
+            The expression could not be evaluated. `code` is one of
+            `parse_error`, `division_by_zero`, `overflow`,
+            `expression_too_long` or `expression_too_deep`, and `position`
+            marks the offending part of the expression.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Unprocessable Entity
+                status: 422
+                code: division_by_zero
+                detail: division by zero
+                position: { start: 0, end: 11 }
+        '503':
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
@@ -209,9 +232,10 @@ components:
         code:
           type: string
           description: |
-            Machine-readable error code, e.g. `invalid_request`,
-            `parse_error`, `division_by_zero`, `expression_too_long`,
-            `not_implemented`.
+            Machine-readable error code: `invalid_request`,
+            `request_too_large`, `parse_error`, `division_by_zero`,
+            `overflow`, `expression_too_long`, `expression_too_deep`,
+            `evaluation_canceled` or `internal_error`.
         position:
           $ref: '#/components/schemas/Span'
 
