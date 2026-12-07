@@ -18,3 +18,4 @@ export const apiClient = createClient<paths>({
 
 export type Problem = components['schemas']['Problem'];
 export type Operation = components['schemas']['Operation'];
+export type Span = components['schemas']['Span'];
