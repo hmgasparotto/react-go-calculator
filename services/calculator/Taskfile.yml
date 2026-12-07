@@ -1,0 +1,52 @@
+# Tasks for the Go calculator service. Run from the repository root as
+# `task calculator:<name>`, or from this folder as `task <name>`.
+version: '3'
+
+vars:
+  BIN: bin/calculator{{exeExt}}
+
+tasks:
+  setup:
+    desc: Download Go module dependencies
+    cmds:
+      - go mod download
+
+  gen:
+    desc: Generate the HTTP server code from the OpenAPI contract
+    sources:
+      - ../../api/openapi.yaml
+      - oapi-codegen.yaml
+    generates:
+      - internal/httpapi/api.gen.go
+    cmds:
+      - go tool oapi-codegen -config oapi-codegen.yaml ../../api/openapi.yaml
+      # The generator's output is not always gofmt-clean; format it so the
+      # committed file is stable and `task gen` produces no diff.
+      - gofmt -w internal/httpapi/api.gen.go
+
+  dev:
+    desc: Run the service on :8080
+    cmds:
+      - go run ./cmd/calculator
+
+  test:
+    desc: Run unit tests (pass extra flags after --, e.g. `-- -race`)
+    cmds:
+      - go test {{.CLI_ARGS}} ./...
+
+  lint:
+    desc: Check formatting, run go vet and staticcheck
+    cmds:
+      - cmd: test -z "$(gofmt -l .)" || (gofmt -l . && echo "files above need gofmt" && exit 1)
+      - go vet ./...
+      - go tool staticcheck ./...
+
+  fmt:
+    desc: Format Go code
+    cmds:
+      - gofmt -w .
+
+  build:
+    desc: Build the service binary into bin/
+    cmds:
+      - go build -trimpath -o {{.BIN}} ./cmd/calculator

@@ -16,16 +16,16 @@ import (
 
 // Defines values for HealthStatus.
 const (
-	Ok          HealthStatus = "ok"
-	Unavailable HealthStatus = "unavailable"
+	HealthStatusOk          HealthStatus = "ok"
+	HealthStatusUnavailable HealthStatus = "unavailable"
 )
 
 // Valid indicates whether the value is a known member of the HealthStatus enum.
 func (e HealthStatus) Valid() bool {
 	switch e {
-	case Ok:
+	case HealthStatusOk:
 		return true
-	case Unavailable:
+	case HealthStatusUnavailable:
 		return true
 	default:
 		return false
@@ -34,16 +34,16 @@ func (e HealthStatus) Valid() bool {
 
 // Defines values for OperationAssociativity.
 const (
-	Left  OperationAssociativity = "left"
-	Right OperationAssociativity = "right"
+	OperationAssociativityLeft  OperationAssociativity = "left"
+	OperationAssociativityRight OperationAssociativity = "right"
 )
 
 // Valid indicates whether the value is a known member of the OperationAssociativity enum.
 func (e OperationAssociativity) Valid() bool {
 	switch e {
-	case Left:
+	case OperationAssociativityLeft:
 		return true
-	case Right:
+	case OperationAssociativityRight:
 		return true
 	default:
 		return false
@@ -52,25 +52,25 @@ func (e OperationAssociativity) Valid() bool {
 
 // Defines values for OperationKind.
 const (
-	Constant OperationKind = "constant"
-	Function OperationKind = "function"
-	Infix    OperationKind = "infix"
-	Postfix  OperationKind = "postfix"
-	Prefix   OperationKind = "prefix"
+	OperationKindConstant OperationKind = "constant"
+	OperationKindFunction OperationKind = "function"
+	OperationKindInfix    OperationKind = "infix"
+	OperationKindPostfix  OperationKind = "postfix"
+	OperationKindPrefix   OperationKind = "prefix"
 )
 
 // Valid indicates whether the value is a known member of the OperationKind enum.
 func (e OperationKind) Valid() bool {
 	switch e {
-	case Constant:
+	case OperationKindConstant:
 		return true
-	case Function:
+	case OperationKindFunction:
 		return true
-	case Infix:
+	case OperationKindInfix:
 		return true
-	case Postfix:
+	case OperationKindPostfix:
 		return true
-	case Prefix:
+	case OperationKindPrefix:
 		return true
 	default:
 		return false
