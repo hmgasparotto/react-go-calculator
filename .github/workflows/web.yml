@@ -35,8 +35,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
+      # This job has no setup-go step, so Go's bin folder is not on PATH yet.
       - name: Install Task
-        run: go install github.com/go-task/task/v3/cmd/task@latest
+        run: |
+          go install github.com/go-task/task/v3/cmd/task@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Install dependencies
         run: task setup
