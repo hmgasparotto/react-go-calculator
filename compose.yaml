@@ -1,0 +1,22 @@
+# Full stack: one public origin on http://localhost:8080.
+# The calculator service has no published port; only nginx (web) is exposed.
+name: react-go-calculator
+
+services:
+  calculator:
+    build: services/calculator
+    environment:
+      PORT: '8080'
+      LOG_LEVEL: info
+    restart: unless-stopped
+
+  web:
+    build: web
+    environment:
+      CALCULATOR_UPSTREAM: http://calculator:8080
+    ports:
+      - '8080:80'
+    depends_on:
+      calculator:
+        condition: service_healthy
+    restart: unless-stopped
