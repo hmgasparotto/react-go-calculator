@@ -133,7 +133,8 @@ export interface components {
             /**
              * @description Machine-readable error code, e.g. `invalid_request`,
              *     `parse_error`, `division_by_zero`, `expression_too_long`,
-             *     `not_implemented`.
+             *     `not_implemented`, `rate_limited` (sent by the proxy with
+             *     status 429 when a client exceeds the API rate limit).
              */
             code?: string;
             position?: components["schemas"]["Span"];
@@ -197,6 +198,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
@@ -218,6 +220,7 @@ export interface operations {
                     "application/json": components["schemas"]["OperationsResponse"];
                 };
             };
+            429: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

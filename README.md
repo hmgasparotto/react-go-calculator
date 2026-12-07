@@ -110,8 +110,17 @@ The Go service is configured through environment variables:
 | `SHUTDOWN_TIMEOUT` | `10s` | Maximum time for graceful shutdown |
 | `MAX_REQUEST_BYTES` | `65536` | Maximum request body size |
 
-The web container reads `CALCULATOR_UPSTREAM` (default
-`http://calculator:8080`), the internal address nginx forwards `/api/` to.
+The web container (nginx) is configured through environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CALCULATOR_UPSTREAM` | `http://calculator:8080` | Internal address nginx forwards `/api/` to |
+| `API_RATE_LIMIT` | `10r/s` | Sustained `/api/` request rate per client address (nginx `rate`, e.g. `10r/s` or `600r/m`) |
+| `API_RATE_BURST` | `20` | Extra requests a client may make at once above the rate before getting `429` |
+
+Requests over the limit get `429 Too Many Requests` with an
+`application/problem+json` body whose `code` is `rate_limited`. Static files
+are not rate limited.
 
 ## Commands
 
