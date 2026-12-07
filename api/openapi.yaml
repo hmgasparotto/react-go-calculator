@@ -89,6 +89,8 @@ paths:
                 code: division_by_zero
                 detail: division by zero
                 position: { start: 0, end: 11 }
+        '429':
+          $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
         default:
@@ -110,6 +112,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OperationsResponse'
+        '429':
+          $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -250,7 +254,9 @@ components:
             Machine-readable error code: `invalid_request`,
             `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
             `overflow`, `expression_too_long`, `expression_too_deep`,
-            `evaluation_canceled` or `internal_error`.
+            `evaluation_canceled`, `internal_error` or `rate_limited` (sent
+            by the proxy with status 429 when a client exceeds the API rate
+            limit).
         position:
           $ref: '#/components/schemas/Span'
 

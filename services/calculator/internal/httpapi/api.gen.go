@@ -141,7 +141,9 @@ type Problem struct {
 	// Code Machine-readable error code: `invalid_request`,
 	// `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
 	// `overflow`, `expression_too_long`, `expression_too_deep`,
-	// `evaluation_canceled` or `internal_error`.
+	// `evaluation_canceled`, `internal_error` or `rate_limited` (sent
+	// by the proxy with status 429 when a client exceeds the API rate
+	// limit).
 	Code     *string `json:"code,omitempty"`
 	Detail   *string `json:"detail,omitempty"`
 	Instance *string `json:"instance,omitempty"`
@@ -511,6 +513,20 @@ func (response Evaluate422ApplicationProblemPlusJSONResponse) VisitEvaluateRespo
 	return err
 }
 
+type Evaluate429ApplicationProblemPlusJSONResponse Problem
+
+func (response Evaluate429ApplicationProblemPlusJSONResponse) VisitEvaluateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type Evaluate503ApplicationProblemPlusJSONResponse Problem
 
 func (response Evaluate503ApplicationProblemPlusJSONResponse) VisitEvaluateResponse(w http.ResponseWriter) error {
@@ -559,6 +575,22 @@ func (response ListOperations200JSONResponse) VisitListOperationsResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOperations429ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListOperations429ApplicationProblemPlusJSONResponse) VisitListOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }

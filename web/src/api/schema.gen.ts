@@ -134,7 +134,9 @@ export interface components {
              * @description Machine-readable error code: `invalid_request`,
              *     `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
              *     `overflow`, `expression_too_long`, `expression_too_deep`,
-             *     `evaluation_canceled` or `internal_error`.
+             *     `evaluation_canceled`, `internal_error` or `rate_limited` (sent
+             *     by the proxy with status 429 when a client exceeds the API rate
+             *     limit).
              */
             code?: string;
             position?: components["schemas"]["Span"];
@@ -248,6 +250,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            429: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
@@ -270,6 +273,7 @@ export interface operations {
                     "application/json": components["schemas"]["OperationsResponse"];
                 };
             };
+            429: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
