@@ -16,6 +16,7 @@ export function Keypad({ rows, operationsLoaded, busy, onPress }: KeypadProps) {
       {rows.flatMap((row, r) =>
         row.map((key, c) => {
           const id = `${r}-${c}`;
+          if (key.kind === 'blank') return <span key={id} aria-hidden="true" />;
           if (key.kind === 'operation' && key.operation === null) {
             // Loaded but unknown to the API: leave the slot empty.
             if (operationsLoaded) return <span key={id} aria-hidden="true" />;
@@ -46,7 +47,10 @@ export function Keypad({ rows, operationsLoaded, busy, onPress }: KeypadProps) {
 }
 
 /** Visible label and accessible name of a key. */
-function describe(key: ResolvedKey): { label: string; name: string | undefined } {
+function describe(key: Exclude<ResolvedKey, { kind: 'blank' }>): {
+  label: string;
+  name: string | undefined;
+} {
   switch (key.kind) {
     case 'digit':
       return { label: key.digit, name: undefined };

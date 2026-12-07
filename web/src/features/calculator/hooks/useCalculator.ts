@@ -63,6 +63,8 @@ export function useCalculator(): { state: CalculatorState; press: (key: Resolved
           return dispatch({ type: 'clear' });
         case 'evaluate':
           return evaluate(state);
+        case 'blank':
+          return;
         case 'operation':
           if (key.operation === null) return;
           return dispatch({

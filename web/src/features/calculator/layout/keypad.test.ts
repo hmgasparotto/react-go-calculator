@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { operationsFixture, sqrtOperation } from '../../../test/fixtures';
+import { operationsFixture, unplacedOperation } from '../../../test/fixtures';
 import { KEYPAD_LAYOUT, keyForKeyboard, resolveKeypad, type ResolvedKey } from './keypad';
 
 function operationKeys(rows: ResolvedKey[][]) {
@@ -11,7 +11,19 @@ describe('resolveKeypad', () => {
     const keypad = resolveKeypad(KEYPAD_LAYOUT, operationsFixture);
     expect(keypad.missing).toEqual([]);
     expect(keypad.unplaced).toEqual([]);
-    expect(operationKeys(keypad.rows).map((k) => k.operation?.label)).toEqual(['÷', '×', '−', '+']);
+    expect(operationKeys(keypad.rows).map((k) => k.operation?.label)).toEqual([
+      '√',
+      '^',
+      '%',
+      '÷',
+      '×',
+      '−',
+      '+',
+    ]);
+  });
+
+  it('keeps every row four keys wide', () => {
+    expect(KEYPAD_LAYOUT.every((row) => row.length === 4)).toBe(true);
   });
 
   it('gives the minus key negation as its prefix alternative', () => {
@@ -31,8 +43,8 @@ describe('resolveKeypad', () => {
   });
 
   it('lists operations the layout does not place', () => {
-    const keypad = resolveKeypad(KEYPAD_LAYOUT, [...operationsFixture, sqrtOperation]);
-    expect(keypad.unplaced).toEqual([sqrtOperation]);
+    const keypad = resolveKeypad(KEYPAD_LAYOUT, [...operationsFixture, unplacedOperation]);
+    expect(keypad.unplaced).toEqual([unplacedOperation]);
   });
 
   it('reports nothing missing before operations load', () => {
@@ -45,7 +57,7 @@ describe('resolveKeypad', () => {
 describe('keyForKeyboard', () => {
   const keypad = resolveKeypad(KEYPAD_LAYOUT, [
     ...operationsFixture,
-    { ...sqrtOperation, symbol: '!' },
+    { ...unplacedOperation, symbol: '!' },
   ]);
 
   it.each([
@@ -66,10 +78,12 @@ describe('keyForKeyboard', () => {
     expect(keyForKeyboard('*', keypad)).toMatchObject({ kind: 'operation', id: 'mul' });
     expect(keyForKeyboard('/', keypad)).toMatchObject({ kind: 'operation', id: 'div' });
     expect(keyForKeyboard('-', keypad)).toMatchObject({ kind: 'operation', id: 'sub' });
+    expect(keyForKeyboard('^', keypad)).toMatchObject({ kind: 'operation', id: 'pow' });
+    expect(keyForKeyboard('%', keypad)).toMatchObject({ kind: 'operation', id: 'pct' });
   });
 
   it('finds unplaced operations too', () => {
-    expect(keyForKeyboard('!', keypad)).toMatchObject({ kind: 'operation', id: 'sqrt' });
+    expect(keyForKeyboard('!', keypad)).toMatchObject({ kind: 'operation', id: 'cbrt' });
   });
 
   it('ignores other keys', () => {

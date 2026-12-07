@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { operationsFixture, sqrtOperation } from '../../../test/fixtures';
+import { operationsFixture, unplacedOperation } from '../../../test/fixtures';
 import { server } from '../../../test/server';
 import { Calculator } from './Calculator';
 
@@ -129,14 +129,35 @@ describe('Calculator', () => {
   });
 
   it('shows operations the layout does not place under "More functions"', async () => {
-    serveOperations([...operationsFixture, sqrtOperation]);
+    serveOperations([...operationsFixture, unplacedOperation]);
     const sent = serveEvaluate('3');
     const user = await renderReady();
 
     await user.click(screen.getByText('More functions'));
-    await user.click(screen.getByRole('button', { name: '√' }));
-    await user.keyboard('9{Enter}');
+    await user.click(screen.getByRole('button', { name: '∛' }));
+    await user.keyboard('27{Enter}');
 
-    await waitFor(() => expect(sent).toEqual(['sqrt ( 9 )']));
+    await waitFor(() => expect(sent).toEqual(['cbrt ( 27 )']));
+  });
+
+  it('has no "More functions" panel when the keypad places every operation', async () => {
+    serveOperations();
+    await renderReady();
+    expect(screen.queryByText('More functions')).not.toBeInTheDocument();
+  });
+
+  it('enters square roots, powers and percentages from the keypad and keyboard', async () => {
+    serveOperations();
+    const sent = serveEvaluate('16.08');
+    const user = await renderReady();
+
+    await user.click(screen.getByRole('button', { name: '√' }));
+    await user.keyboard('16)^2+8%');
+    expect(main()).toHaveTextContent('√ ( 16 ) ^ 2 + 8 %');
+
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(main()).toHaveTextContent('16.08'));
+    expect(sent).toEqual(['sqrt ( 16 ) ^ 2 + 8 %']);
   });
 });

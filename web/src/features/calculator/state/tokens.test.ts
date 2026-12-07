@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureOperation, sqrtOperation } from '../../../test/fixtures';
+import { fixtureOperation } from '../../../test/fixtures';
 import { closeParens, openParens, toExpression, tokensInSpan, type Token } from './tokens';
 
 const num = (text: string): Token => ({ type: 'number', text, fromResult: false });
@@ -32,12 +32,26 @@ describe('toExpression', () => {
     expect(toExpression([num('6'), op('div'), op('neg'), num('2')]).text).toBe('6 / - 2');
   });
 
+  it('writes functions, powers and percentages with their symbols', () => {
+    expect(
+      toExpression([
+        op('sqrt'),
+        { type: 'open' },
+        num('2'),
+        { type: 'close' },
+        op('pow'),
+        num('50'),
+        op('pct'),
+      ]).text,
+    ).toBe('sqrt ( 2 ) ^ 50 %');
+  });
+
   it('drops a trailing decimal point', () => {
     expect(toExpression([num('1.'), op('add'), num('0.')]).text).toBe('1 + 0');
   });
 
   it('counts spans in code points', () => {
-    const weird = { ...sqrtOperation, symbol: '√' };
+    const weird = { ...fixtureOperation('sqrt'), symbol: '√' };
     const { spans } = toExpression([{ type: 'operation', operation: weird }, num('4')]);
     expect(spans).toEqual([
       { start: 0, end: 1 },

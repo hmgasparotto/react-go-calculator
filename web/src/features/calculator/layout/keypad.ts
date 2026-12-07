@@ -12,6 +12,8 @@ export type KeySpec =
   | { kind: 'clear' }
   | { kind: 'backspace' }
   | { kind: 'evaluate' }
+  /** An empty slot that keeps the grid aligned. */
+  | { kind: 'blank' }
   | {
       kind: 'operation';
       id: string;
@@ -24,6 +26,7 @@ const operation = (id: string, prefixId?: string): KeySpec =>
   prefixId === undefined ? { kind: 'operation', id } : { kind: 'operation', id, prefixId };
 
 export const KEYPAD_LAYOUT: readonly (readonly KeySpec[])[] = [
+  [operation('sqrt'), operation('pow'), operation('pct'), { kind: 'blank' }],
   [{ kind: 'clear' }, { kind: 'openParen' }, { kind: 'closeParen' }, operation('div')],
   [digit('7'), digit('8'), digit('9'), operation('mul')],
   [digit('4'), digit('5'), digit('6'), operation('sub', 'neg')],
