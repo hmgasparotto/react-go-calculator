@@ -1,0 +1,43 @@
+# Tasks for the React web app. Run from the repository root as
+# `task web:<name>`, or from this folder as `task <name>`.
+version: '3'
+
+tasks:
+  setup:
+    desc: Install npm dependencies (clean install from the lockfile)
+    cmds:
+      - npm ci
+
+  gen:
+    desc: Generate TypeScript API types from the OpenAPI contract
+    sources:
+      - ../api/openapi.yaml
+    generates:
+      - src/api/schema.gen.ts
+    cmds:
+      - npm run gen
+
+  dev:
+    desc: Run the Vite dev server on :5173 (proxies /api to :8080)
+    cmds:
+      - npm run dev
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - npm test
+
+  lint:
+    desc: Run ESLint, Prettier check and the type checker
+    cmds:
+      - npm run lint
+
+  fmt:
+    desc: Format code with Prettier
+    cmds:
+      - npm run format
+
+  build:
+    desc: Type-check and build the production bundle into dist/
+    cmds:
+      - npm run build
