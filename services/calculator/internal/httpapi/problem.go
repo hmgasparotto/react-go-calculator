@@ -10,9 +10,10 @@ import (
 // Problem codes returned in the `code` extension of problem details, besides
 // the calculator's own codes (parse_error, division_by_zero, ...).
 const (
-	codeInvalidRequest  = "invalid_request"
-	codeRequestTooLarge = "request_too_large"
-	codeInternal        = "internal_error"
+	codeInvalidRequest       = "invalid_request"
+	codeRequestTooLarge      = "request_too_large"
+	codeUnsupportedMediaType = "unsupported_media_type"
+	codeInternal             = "internal_error"
 )
 
 // calculatorProblem maps a calculator error to problem details, including

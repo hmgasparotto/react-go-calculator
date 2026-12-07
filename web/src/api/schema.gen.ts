@@ -132,7 +132,7 @@ export interface components {
             instance?: string;
             /**
              * @description Machine-readable error code: `invalid_request`,
-             *     `request_too_large`, `parse_error`, `division_by_zero`,
+             *     `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
              *     `overflow`, `expression_too_long`, `expression_too_deep`,
              *     `evaluation_canceled` or `internal_error`.
              */
@@ -195,8 +195,32 @@ export interface operations {
                     "application/json": components["schemas"]["EvaluateResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
+            /**
+             * @description The request body is not valid (`code` is `invalid_request`):
+             *     malformed JSON, `expression` missing, null or not a string,
+             *     unknown fields, or data after the JSON value.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             413: components["responses"]["Problem"];
+            /**
+             * @description The body is not sent as `application/json`
+             *     (`code` is `unsupported_media_type`).
+             */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /**
              * @description The expression could not be evaluated. `code` is one of
              *     `parse_error`, `division_by_zero`, `overflow`,

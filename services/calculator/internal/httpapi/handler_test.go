@@ -134,6 +134,57 @@ func TestEvaluateProblems(t *testing.T) {
 	}
 }
 
+func TestEvaluateRequestValidation(t *testing.T) {
+	tests := []struct {
+		name        string
+		contentType string
+		body        string
+		wantStatus  int
+		wantCode    string
+	}{
+		{"missing expression", "application/json", `{}`, http.StatusBadRequest, codeInvalidRequest},
+		{"null expression", "application/json", `{"expression":null}`, http.StatusBadRequest, codeInvalidRequest},
+		{"expression not a string", "application/json", `{"expression":5}`, http.StatusBadRequest, codeInvalidRequest},
+		{"unknown field", "application/json", `{"expression":"1","foo":2}`, http.StatusBadRequest, codeInvalidRequest},
+		{"trailing data", "application/json", `{"expression":"1"} {}`, http.StatusBadRequest, codeInvalidRequest},
+		{"not an object", "application/json", `["1+1"]`, http.StatusBadRequest, codeInvalidRequest},
+		{"no content type", "", `{"expression":"1"}`, http.StatusUnsupportedMediaType, codeUnsupportedMediaType},
+		{"text content type", "text/plain", `{"expression":"1"}`, http.StatusUnsupportedMediaType, codeUnsupportedMediaType},
+		{"form content type", "application/x-www-form-urlencoded", `expression=1`, http.StatusUnsupportedMediaType, codeUnsupportedMediaType},
+	}
+	h := newTestHandler(t)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/v1/evaluate", strings.NewReader(tt.body))
+			if tt.contentType != "" {
+				req.Header.Set("Content-Type", tt.contentType)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body %s", rec.Code, tt.wantStatus, rec.Body)
+			}
+			p := decodeProblem(t, rec)
+			if p.Code == nil || *p.Code != tt.wantCode {
+				t.Errorf("problem.code = %v, want %q", p.Code, tt.wantCode)
+			}
+			if p.Detail == nil || *p.Detail == "" {
+				t.Error("problem.detail is empty, want an explanation")
+			}
+		})
+	}
+}
+
+func TestEvaluateAcceptsJSONWithCharset(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/v1/evaluate", strings.NewReader(`{"expression":"1 + 1"}`))
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	rec := httptest.NewRecorder()
+	newTestHandler(t).ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body %s", rec.Code, rec.Body)
+	}
+}
+
 // stubCalculator returns fixed results, to test error mapping in isolation.
 type stubCalculator struct{ err error }
 

@@ -54,9 +54,24 @@ paths:
               example:
                 result: '11'
         '400':
-          $ref: '#/components/responses/Problem'
+          description: |
+            The request body is not valid (`code` is `invalid_request`):
+            malformed JSON, `expression` missing, null or not a string,
+            unknown fields, or data after the JSON value.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '413':
           $ref: '#/components/responses/Problem'
+        '415':
+          description: |
+            The body is not sent as `application/json`
+            (`code` is `unsupported_media_type`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           description: |
             The expression could not be evaluated. `code` is one of
@@ -233,7 +248,7 @@ components:
           type: string
           description: |
             Machine-readable error code: `invalid_request`,
-            `request_too_large`, `parse_error`, `division_by_zero`,
+            `request_too_large`, `unsupported_media_type`, `parse_error`, `division_by_zero`,
             `overflow`, `expression_too_long`, `expression_too_deep`,
             `evaluation_canceled` or `internal_error`.
         position:
