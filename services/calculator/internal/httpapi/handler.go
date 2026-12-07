@@ -30,8 +30,9 @@ func NewHandler(server StrictServerInterface, opts Options) http.Handler {
 		ResponseErrorHandlerFunc: responseErrorHandler(logger),
 	})
 
+	mux := http.NewServeMux()
 	routes := HandlerWithOptions(strict, StdHTTPServerOptions{
-		BaseRouter:       http.NewServeMux(),
+		BaseRouter:       mux,
 		ErrorHandlerFunc: requestErrorHandler,
 	})
 
@@ -42,6 +43,7 @@ func NewHandler(server StrictServerInterface, opts Options) http.Handler {
 		withAccessLog(logger),
 		withTimeout(opts.RequestTimeout),
 		withMaxBodyBytes(opts.MaxRequestBytes),
+		withRouteProblems(mux),
 		withJSONContentType,
 		withBodyValidation,
 	)

@@ -148,6 +148,12 @@ func TestEvaluateRequestValidation(t *testing.T) {
 		{"unknown field", "application/json", `{"expression":"1","foo":2}`, http.StatusBadRequest, codeInvalidRequest},
 		{"trailing data", "application/json", `{"expression":"1"} {}`, http.StatusBadRequest, codeInvalidRequest},
 		{"not an object", "application/json", `["1+1"]`, http.StatusBadRequest, codeInvalidRequest},
+		{"null body", "application/json", `null`, http.StatusBadRequest, codeInvalidRequest},
+		{"empty body", "application/json", ``, http.StatusBadRequest, codeInvalidRequest},
+		{"trailing brace", "application/json", `{"expression":"1"}}`, http.StatusBadRequest, codeInvalidRequest},
+		{"trailing bracket", "application/json", `{"expression":"1"}]`, http.StatusBadRequest, codeInvalidRequest},
+		{"field in the wrong case", "application/json", `{"Expression":"1"}`, http.StatusBadRequest, codeInvalidRequest},
+		{"repeated field", "application/json", `{"expression":"1","expression":"2"}`, http.StatusBadRequest, codeInvalidRequest},
 		{"no content type", "", `{"expression":"1"}`, http.StatusUnsupportedMediaType, codeUnsupportedMediaType},
 		{"text content type", "text/plain", `{"expression":"1"}`, http.StatusUnsupportedMediaType, codeUnsupportedMediaType},
 		{"form content type", "application/x-www-form-urlencoded", `expression=1`, http.StatusUnsupportedMediaType, codeUnsupportedMediaType},
@@ -170,6 +176,36 @@ func TestEvaluateRequestValidation(t *testing.T) {
 			}
 			if p.Detail == nil || *p.Detail == "" {
 				t.Error("problem.detail is empty, want an explanation")
+			}
+		})
+	}
+}
+
+func TestUnknownRoutesReturnProblems(t *testing.T) {
+	tests := []struct {
+		method     string
+		path       string
+		wantStatus int
+		wantCode   string
+		wantAllow  string
+	}{
+		{http.MethodGet, "/v1/nope", http.StatusNotFound, codeNotFound, ""},
+		{http.MethodDelete, "/v2/evaluate", http.StatusNotFound, codeNotFound, ""},
+		{http.MethodGet, "/v1/evaluate", http.StatusMethodNotAllowed, codeMethodNotAllowed, "POST"},
+		{http.MethodDelete, "/v1/operations", http.StatusMethodNotAllowed, codeMethodNotAllowed, "GET, HEAD"},
+	}
+	h := newTestHandler(t)
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			rec := do(t, h, tt.method, tt.path, "")
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+			if got := rec.Header().Get("Allow"); got != tt.wantAllow {
+				t.Errorf("Allow = %q, want %q", got, tt.wantAllow)
+			}
+			if p := decodeProblem(t, rec); p.Code == nil || *p.Code != tt.wantCode {
+				t.Errorf("problem.code = %v, want %q", p.Code, tt.wantCode)
 			}
 		})
 	}

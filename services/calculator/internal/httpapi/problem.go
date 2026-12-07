@@ -14,6 +14,8 @@ const (
 	codeRequestTooLarge      = "request_too_large"
 	codeUnsupportedMediaType = "unsupported_media_type"
 	codeInternal             = "internal_error"
+	codeNotFound             = "not_found"
+	codeMethodNotAllowed     = "method_not_allowed"
 )
 
 // calculatorProblem maps a calculator error to problem details, including
