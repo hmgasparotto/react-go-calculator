@@ -42,6 +42,8 @@ func NewHandler(server StrictServerInterface, opts Options) http.Handler {
 		withAccessLog(logger),
 		withTimeout(opts.RequestTimeout),
 		withMaxBodyBytes(opts.MaxRequestBytes),
+		withJSONContentType,
+		withBodyValidation,
 	)
 }
 

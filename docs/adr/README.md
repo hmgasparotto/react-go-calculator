@@ -17,6 +17,7 @@ accepted; a later ADR that changes a decision marks the earlier one as
 | [0008](0008-first-version-operation-scope.md) | First version supports only + − × ÷ and parentheses | Accepted |
 | [0009](0009-stateless-service-no-history.md) | Stateless calculator service, no history | Accepted |
 | [0010](0010-taskfile-as-task-runner.md) | Task (Taskfile) as the task runner | Accepted |
+| [0011](0011-numeric-semantics.md) | Numeric semantics: precision, rounding, result format and number syntax | Accepted |
 
 ## Template
 

@@ -40,7 +40,8 @@ api/openapi.yaml            The contract. Change it first, then regenerate.
 services/calculator/        Go module (independent go.mod, Taskfile, Dockerfile)
   cmd/calculator/           main: configuration and wiring only, no logic
   internal/config/          environment-variable configuration
-  internal/calculator/      DOMAIN: pure, no HTTP, no I/O
+  internal/calculator/      DOMAIN: pure, no HTTP, no I/O; calculator.go is the facade
+    calcerr/                positional error type shared by every stage
     token/ lexer/ ast/      expression syntax
     parser/                 builds the AST; contains no math
     eval/                   walks the AST; contains no math, asks the registry
@@ -76,9 +77,12 @@ Boundary rules:
 
 ```
 cmd/calculator ─► internal/config, internal/httpapi, internal/calculator
-internal/httpapi ─► internal/calculator
-internal/calculator/eval ─► ast, ops
-internal/calculator/parser ─► lexer, token, ast, ops (metadata only)
+internal/httpapi ─► internal/calculator (the facade package only)
+internal/calculator ─► its sub-packages
+internal/calculator/eval ─► ast, calcerr, ops
+internal/calculator/parser ─► token, ast, calcerr, ops (metadata only)
+internal/calculator/lexer ─► token, calcerr
+internal/calculator/calcerr ─► token
 internal/calculator/ops ─► decimal library only
 ```
 
