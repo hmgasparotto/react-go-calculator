@@ -87,7 +87,7 @@ To point the dev server at another backend, set `API_TARGET`
 task up
 ```
 
-- App: <http://localhost:8080> — the page should show **Service connected**
+- App: <http://localhost:8080> — the page shows the calculator with its keypad enabled
 - Go service directly (development override only):
   <http://localhost:8081/healthz>
 
@@ -111,7 +111,7 @@ The Go service is configured through environment variables:
 | `MAX_REQUEST_BYTES` | `65536` | Maximum request body size |
 | `PRECISION` | `34` | Significant digits of results (rounded half to even) |
 | `MAX_EXPRESSION_LENGTH` | `1000` | Maximum expression length, in characters |
-| `MAX_NESTING_DEPTH` | `100` | Maximum nesting of parentheses and operators |
+| `MAX_NESTING_DEPTH` | `100` | Maximum nesting depth. The expression is level 1; each parenthesis, prefix operator and right-hand operand adds a level, and a function call such as `sqrt(` adds two. The default allows 99 nested parentheses |
 
 The web container (nginx) is configured through environment variables:
 
@@ -124,6 +124,27 @@ The web container (nginx) is configured through environment variables:
 Requests over the limit get `429 Too Many Requests` with an
 `application/problem+json` body whose `code` is `rate_limited`. Static files
 are not rate limited.
+
+## API usage
+
+With the stack running (`task up`), evaluate an expression:
+
+```sh
+curl -s http://localhost:8080/api/v1/evaluate \
+  -H 'Content-Type: application/json' \
+  -d '{"expression": "0.1 + 0.2"}'
+```
+
+```json
+{"result":"0.3"}
+```
+
+The result is an exact decimal sent as a string, never a JSON number. In
+PowerShell, use
+`Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/evaluate -ContentType application/json -Body '{"expression": "0.1 + 0.2"}'`.
+Errors come back as `application/problem+json` with a `code` and, for
+expression errors, the `position` of the offending part. All endpoints and
+error codes are described in [`api/openapi.yaml`](api/openapi.yaml).
 
 ## Commands
 
