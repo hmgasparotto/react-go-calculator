@@ -14,6 +14,12 @@ import (
 type Arithmetic interface {
 	ParseNumber(text string) (*ops.Value, error)
 	Apply(id string, args ...*ops.Value) (*ops.Value, error)
+	// RelativeTo reports whether the operation operandID, written directly
+	// as the right operand of infixID, is computed relative to the left
+	// operand (200 + 10%, ADR-0014).
+	RelativeTo(infixID, operandID string) bool
+	// ApplyRelative computes operation id relative to base, e.g. 10% of 200.
+	ApplyRelative(id string, base, x *ops.Value) (*ops.Value, error)
 }
 
 // Eval computes the value of node. It stops with a Canceled error when ctx
@@ -51,7 +57,7 @@ func Eval(ctx context.Context, node ast.Node, arith Arithmetic) (*ops.Value, err
 		if err != nil {
 			return nil, err
 		}
-		right, err := Eval(ctx, n.Right, arith)
+		right, err := evalRight(ctx, n, left, arith)
 		if err != nil {
 			return nil, err
 		}
@@ -64,6 +70,26 @@ func Eval(ctx context.Context, node ast.Node, arith Arithmetic) (*ops.Value, err
 	default:
 		return nil, fmt.Errorf("unknown node type %T", node)
 	}
+}
+
+// evalRight evaluates the right operand of n. When that operand is directly
+// an operation the registry computes relative to the left operand, as 10% in
+// 200 + 10%, it is computed from left (ADR-0014). Parentheses or any other
+// wrapping make it an ordinary operand: 200 + (10%) is 200.1.
+func evalRight(ctx context.Context, n *ast.Binary, left *ops.Value, arith Arithmetic) (*ops.Value, error) {
+	u, ok := n.Right.(*ast.Unary)
+	if !ok || !arith.RelativeTo(n.Op, u.Op) {
+		return Eval(ctx, n.Right, arith)
+	}
+	x, err := Eval(ctx, u.Operand, arith)
+	if err != nil {
+		return nil, err
+	}
+	v, err := arith.ApplyRelative(u.Op, left, x)
+	if err != nil {
+		return nil, domainError(err, u)
+	}
+	return v, nil
 }
 
 // domainError attaches the node's position to known domain errors. Other

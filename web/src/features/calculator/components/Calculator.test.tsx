@@ -182,7 +182,7 @@ describe('Calculator', () => {
 
   it('enters square roots, powers and percentages from the keypad and keyboard', async () => {
     serveOperations();
-    const sent = serveEvaluate('16.08');
+    const sent = serveEvaluate('17.28');
     const user = await renderReady();
 
     await user.click(screen.getByRole('button', { name: '√' }));
@@ -191,7 +191,7 @@ describe('Calculator', () => {
 
     await user.keyboard('{Enter}');
 
-    await waitFor(() => expect(main()).toHaveTextContent('16.08'));
+    await waitFor(() => expect(main()).toHaveTextContent('17.28'));
     expect(sent).toEqual(['sqrt ( 16 ) ^ 2 + 8 %']);
   });
 });

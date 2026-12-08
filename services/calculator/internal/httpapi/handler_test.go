@@ -76,7 +76,7 @@ func TestEvaluate(t *testing.T) {
 		{"2 + 3 * (4 - 1)", "11"},
 		{"0.1 + 0.2", "0.3"},
 		{"2 / 3", "0.6666666666666666666666666666666667"},
-		{"sqrt(16) + 2 ^ 3 + 50%", "12.5"},
+		{"sqrt(16) + 2 ^ 3 + 50%", "18"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.expression, func(t *testing.T) {

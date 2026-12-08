@@ -59,6 +59,14 @@ type Operation struct {
 	Category string
 	// Apply computes the result.
 	Apply ApplyFunc
+	// TakesRelative applies to infix operations: when the right operand is
+	// directly an operation with ApplyRelative (200 + 10%), that operand is
+	// computed relative to the left operand (ADR-0014).
+	TakesRelative bool
+	// ApplyRelative applies to postfix operations: it computes the operation
+	// relative to a base, args being [base, operand]. For percent it is
+	// base × operand / 100.
+	ApplyRelative ApplyFunc
 }
 
 // Arity is the number of operands the operation takes. Functions take one
@@ -154,12 +162,16 @@ func validate(op Operation) error {
 		return fmt.Errorf("operation %q: unsupported kind %q", op.ID, op.Kind)
 	case op.Kind == Infix && op.Associativity != Left && op.Associativity != Right:
 		return fmt.Errorf("operation %q: infix operation needs an associativity", op.ID)
+	case op.TakesRelative && op.Kind != Infix:
+		return fmt.Errorf("operation %q: only infix operations take relative operands", op.ID)
+	case op.ApplyRelative != nil && op.Kind != Postfix:
+		return fmt.Errorf("operation %q: only postfix operations have a relative form", op.ID)
 	}
 	return nil
 }
 
 // Default returns a registry with the standard operations (ADR-0008,
-// ADR-0013).
+// ADR-0013, ADR-0014).
 func Default(settings Settings) (*Registry, error) {
 	return NewRegistry(settings, Add(), Sub(), Mul(), Div(), Neg(), Pow(), Sqrt(), Pct())
 }
@@ -201,6 +213,32 @@ func (r *Registry) Apply(id string, args ...*Value) (*Value, error) {
 	}
 	ctx := r.ctx // copy: apd.Context methods do not mutate it, but keep each call independent
 	return op.Apply(&ctx, args)
+}
+
+// RelativeTo reports whether the operation operandID, written directly as
+// the right operand of the infix operation infixID, is computed relative to
+// the left operand, as 10% is in 200 + 10% (ADR-0014).
+func (r *Registry) RelativeTo(infixID, operandID string) bool {
+	infix, ok := r.byID[infixID]
+	if !ok || infix.Kind != Infix || !infix.TakesRelative {
+		return false
+	}
+	operand, ok := r.byID[operandID]
+	return ok && operand.ApplyRelative != nil
+}
+
+// ApplyRelative runs the relative form of the operation with the given id:
+// for percent, base × x / 100.
+func (r *Registry) ApplyRelative(id string, base, x *Value) (*Value, error) {
+	op, ok := r.byID[id]
+	if !ok {
+		return nil, fmt.Errorf("unknown operation %q", id)
+	}
+	if op.ApplyRelative == nil {
+		return nil, fmt.Errorf("operation %q has no relative form", id)
+	}
+	ctx := r.ctx
+	return op.ApplyRelative(&ctx, []*Value{base, x})
 }
 
 // ParseNumber converts a number literal to a Value rounded to the
