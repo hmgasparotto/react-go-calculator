@@ -19,7 +19,8 @@ accepted; a later ADR that changes a decision marks the earlier one as
 | [0010](0010-taskfile-as-task-runner.md) | Task (Taskfile) as the task runner | Accepted |
 | [0011](0011-numeric-semantics.md) | Numeric semantics: precision, rounding, result format and number syntax | Accepted |
 | [0012](0012-result-display-format.md) | Result display: 12 digits, scientific notation beyond, exact value kept | Accepted |
-| [0013](0013-exponent-square-root-and-percent.md) | Exponentiation, square root and percent | Accepted |
+| [0013](0013-exponent-square-root-and-percent.md) | Exponentiation, square root and percent | Accepted; percent rule superseded by [0014](0014-percent-of-the-left-operand.md) |
+| [0014](0014-percent-of-the-left-operand.md) | Percent after + or − is a percentage of the left operand | Accepted |
 
 ## Template
 

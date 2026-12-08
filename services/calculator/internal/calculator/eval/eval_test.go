@@ -38,7 +38,19 @@ func TestEval(t *testing.T) {
 		{"10 - 4 - 3", "3"},
 		{"-(2 - 5)", "3"},
 		{"(((4)))", "4"},
-		{"sqrt(16) + 50%", "4.5"},
+		{"sqrt(16) + 50%", "6"},
+		// Percent (ADR-0014): relative directly after + and -, standalone
+		// everywhere else.
+		{"200 + 10%", "220"},
+		{"200 - 10%", "180"},
+		{"50 * 10%", "5"},
+		{"50 / 10%", "500"},
+		{"100 + 10% + 10%", "121"},
+		{"2 * 100 + 10%", "220"},
+		{"200 + (10%)", "200.1"},
+		{"200 + -10%", "199.9"},
+		{"200 + 10%%", "200.2"},
+		{"200 + (1 + 1)%", "204"},
 		{"2 ^ 3 ^ 2", "512"},
 	}
 	for _, tt := range tests {
@@ -67,6 +79,10 @@ func TestEvalDomainErrorsCarryTheOperationSpan(t *testing.T) {
 		{"1 + (-8) ^ 0.5", calcerr.InvalidOperand, token.Span{Start: 4, End: 14}},
 		{"0 ^ -1", calcerr.DivisionByZero, token.Span{Start: 0, End: 6}},
 		{"2 ^ 99999", calcerr.Overflow, token.Span{Start: 0, End: 9}},
+		// A relative percent: errors in its operand keep their own span, an
+		// error computing the percentage has the span of b%.
+		{"200 + (1/0)%", calcerr.DivisionByZero, token.Span{Start: 7, End: 10}},
+		{"10^6000 + (10^6000)%", calcerr.Overflow, token.Span{Start: 10, End: 20}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {

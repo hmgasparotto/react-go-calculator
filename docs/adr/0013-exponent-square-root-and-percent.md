@@ -1,6 +1,6 @@
 # ADR-0013: Exponentiation, square root and percent
 
-- Status: Accepted
+- Status: Accepted; percent rule superseded by ADR-0014
 - Date: 2026-12-07
 
 ## Context

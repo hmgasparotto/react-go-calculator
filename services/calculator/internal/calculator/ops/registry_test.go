@@ -58,6 +58,10 @@ func TestNewRegistryRejectsInvalid(t *testing.T) {
 	constant.Kind = "constant"
 	sameSymbol := Mul()
 	sameSymbol.ID, sameSymbol.Symbol = "times", "+"
+	relativePrefix := Neg()
+	relativePrefix.TakesRelative = true
+	relativeInfix := Mul()
+	relativeInfix.ApplyRelative = Pct().ApplyRelative
 
 	tests := []struct {
 		name     string
@@ -70,6 +74,8 @@ func TestNewRegistryRejectsInvalid(t *testing.T) {
 		{"infix without associativity", Settings{Precision: 10}, []Operation{noAssoc}},
 		{"missing Apply", Settings{Precision: 10}, []Operation{noApply}},
 		{"unsupported kind", Settings{Precision: 10}, []Operation{constant}},
+		{"relative operand on a non-infix operation", Settings{Precision: 10}, []Operation{relativePrefix}},
+		{"relative form on a non-postfix operation", Settings{Precision: 10}, []Operation{relativeInfix}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

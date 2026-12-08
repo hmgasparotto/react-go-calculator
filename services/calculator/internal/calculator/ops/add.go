@@ -12,6 +12,8 @@ func Add() Operation {
 		Precedence:    1,
 		Associativity: Left,
 		Category:      "basic",
+		// 200 + 10% is 200 + 20 (ADR-0014).
+		TakesRelative: true,
 		Apply: func(ctx *apd.Context, args []*Value) (*Value, error) {
 			var r Value
 			if err := check(ctx.Add(&r, args[0], args[1])); err != nil {
