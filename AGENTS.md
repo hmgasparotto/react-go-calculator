@@ -29,7 +29,8 @@ source of truth for *why* the code looks the way it does.
   - ADR-0005: the keypad is a fixed layout keyed by operation **id**; labels and
     symbols come from the API, never from frontend constants.
   - ADR-0006: the browser calls only relative `/api/...` URLs.
-  - ADR-0008: v1 supports only `+ - * /`, unary minus and parentheses.
+  - ADR-0013 (superseding ADR-0008): the supported operations are `+ - * /`,
+    `^`, `sqrt`, `%`, unary minus and parentheses.
   - ADR-0009: the service is stateless. No database, no history, no
     `localStorage` history.
 
@@ -58,10 +59,9 @@ web/                        React app (independent package.json, Taskfile, Docke
   src/api/                  API access; schema.gen.ts is GENERATED, never edit
   src/shared/               reusable UI primitives and utilities, no feature logic
   src/styles/               design tokens and global styles
-  e2e/                      Playwright end-to-end tests
   nginx/                    nginx config template for the web container
 docs/adr/                   Architecture Decision Records
-.github/workflows/          CI, one workflow per app plus the contract check
+.github/workflows/          CI, one workflow per app; each also checks its generated code
 ```
 
 Boundary rules:
@@ -152,14 +152,15 @@ Do not add scripts that bypass Task for anything CI also runs.
   (e.g. division by zero).
 - Web: Vitest + Testing Library, colocated `*.test.ts(x)`; mock the API with
   MSW, never by stubbing `fetch` directly.
-- Playwright tests only for critical end-to-end flows.
+- There are no end-to-end browser tests yet. If they are added, keep them to
+  critical flows; the test tool is a new dependency (see section 9).
 - `task test` and `task lint` must pass before you consider work done.
 
 ## 9. Scope guardrails
 
 Do **not**, unless the request explicitly asks for it **and** an ADR covers it:
 
-- add operations beyond ADR-0008's scope;
+- add operations beyond ADR-0013's scope;
 - add endpoints, persistence, authentication, history, or user accounts;
 - add dependencies (Go modules or npm packages). If one is truly needed,
   explain why in your summary and prefer the standard library;
